@@ -1,0 +1,19 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PC teszt
+        run: |
+          g++ -std=c++17 -Wall -Werror -Ilibraries/RobotCan/src tests/test_mks_protocol.cpp libraries/RobotCan/src/mks_protocol.cpp -o t
+          ./t
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Firmware fordítás
+        env:
+          URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+        run: |
+          arduino-cli core update-index --additional-urls $URL
+          arduino-cli core install esp32:esp32@3.3.0 --additional-urls $URL
+          arduino-cli compile --libraries libraries firmware/can_test

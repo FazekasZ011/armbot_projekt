@@ -1,0 +1,34 @@
+# Robotkar (ESP32-C3 + MKS SERVO42D + CAN gripper)
+
+## Mappák
+| Mappa | Tartalom |
+|---|---|
+| `firmware/` | Feltölthető sketchek (egy mappa = egy program) |
+| `libraries/RobotCan/` | Közös, hardverfüggetlen kód (ID-k, protokoll) |
+| `tests/` | PC-n futó tesztek |
+| `docs/` | Architektúra, protokoll, ütemterv |
+
+## Fejlesztőkörnyezet
+- VS Code + "Arduino Community Edition" kiegészítő (`vscode-arduino.vscode-arduino-community`).
+  A Microsoft eredeti Arduino kiegészítőjét már nem fejlesztik.
+- `arduino-cli`, `esp32` boardcsomag **3.3.0**.
+- Board: ESP32C3 Dev Module, **USB CDC On Boot: Enabled**.
+
+## Fordítás és feltöltés (a repó gyökeréből)
+    arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    arduino-cli core install esp32:esp32@3.3.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    arduino-cli compile --libraries libraries firmware/can_test
+    arduino-cli upload -p COM5 firmware/can_test
+    arduino-cli monitor -p COM5 -c baudrate=115200
+
+A `COM5` helyére a saját portod kerül. Ha a kiegészítőből fordítasz, másold vagy linkeld a
+`libraries/RobotCan` mappát a sketchbook `libraries` mappájába.
+
+## PC-s teszt
+    g++ -std=c++17 -Wall -Ilibraries/RobotCan/src tests/test_mks_protocol.cpp libraries/RobotCan/src/mks_protocol.cpp -o t && ./t
+
+## Verziókezelés
+- `main`: mindig fordul és hardveren kipróbált.
+- Munka `feature/<téma>` ágon, utána merge a `main`-be.
+- Commit: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`.
+- Verzió: `vMAJOR.MINOR.PATCH` tag + `CHANGELOG.md` bejegyzés.

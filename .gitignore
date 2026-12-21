@@ -1,0 +1,7 @@
+build/
+*.bin
+*.elf
+t
+.vscode/*
+!.vscode/extensions.json
+secrets.h

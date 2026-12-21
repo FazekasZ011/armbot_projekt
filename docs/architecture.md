@@ -1,0 +1,36 @@
+# Programterv
+
+## Rétegek (agy)
+    PC / ROS 2 / Webots
+          | USB Serial (később WiFi): "J1 45.0", "GRIP 90"
+    [command]   parancsértelmező
+    [motion]    fok <-> enkóderimpulzus, áttétel, határok, szinkron
+    [device]    tengely / gripper állapot, időtúllépés
+    [protocol]  RobotCan: keretek (hardverfüggetlen, PC-n tesztelhető)
+    [transport] TWAI: küldés, fogadás, bus-off helyreállítás
+
+Egy réteg csak az alatta lévőt hívja. A protokollréteg nem ismeri az Arduinót.
+
+## Alapelvek
+- Nem blokkoló ciklus: nincs `delay()` a vezérlésben, `millis()` alapú ütemezés.
+- Minden kérésnek van időtúllépése; 3 kimaradt válasz = a tengely offline.
+- Indításkor nincs mozgás. Mozgás csak explicit parancsra.
+- Konfiguráció (lábak, ID-k, áttételek, határok) egy helyen.
+
+## Biztonság (a mozgás bevezetése előtt)
+- Fizikai vészleállító, amely a motorok tápját bontja (a CAN parancs nem helyettesíti).
+- Letiltott vagy tápmentes motornál a kar leeshet: támaszd alá.
+- Szoftveres tengelyhatárok, referenciafelvétel, heartbeat-védelem a motorokon.
+
+## Kinematikai megjegyzés
+5 motor + gripper = 5 szabadsági fok a szerszám helyzetére (a fogó nyitása nem számít bele).
+Tetszőleges pozíció ÉS orientáció eléréséhez 6 forgó tengely kell. A ROS 2 modellben ezt
+már most el kell dönteni; a 6-os CAN ID ezért szabadon marad.
+
+## Ütemterv
+| Verzió | Tartalom |
+|---|---|
+| v0.1 | 1 motor: állapot, enkóder, enable |
+| v0.2 | 1-5 tengely: protokoll + device réteg, mozgás határokkal |
+| v0.3 | Gripper firmware (szervó, INA219) |
+| v0.4 | Soros parancsnyelv, PC / ROS 2 / Webots híd |
