@@ -1,4 +1,4 @@
-// v0.2.1 - Tengelyteszt soros parancsokkal (1-6 motor). Alacsony sebesség, szoftveres határok.
+// v0.2.2 - Tengelyteszt soros parancsokkal (1-6 motor). Alacsony sebesség, szoftveres határok.
 #include <axis.h>
 #include <twai_bus.h>
 #include <stdlib.h>
@@ -10,12 +10,48 @@ Axis axes[NUM_AXES] = {Axis(bus, AXES[0]), Axis(bus, AXES[1]), Axis(bus, AXES[2]
 size_t sel = 0;
 float speedRpm = 30.0f;
 
+// Határ-tanítás: kézzel mozgatott ízületnél figyeli a legkisebb és legnagyobb szöget
+bool learning = false;
+size_t learnIdx = 0;
+float lMin = 0, lMax = 0;
+uint32_t lLast = 0, lPrint = 0;
+
 static void report(AxisResult r) { Serial.printf("Hiba: %s\n", toString(r)); }
 
 static void printHelp() {
   Serial.println("a <id> tengely   s allapot   p szog   n enable allapot   1 enable   0 disable");
   Serial.println("z nullpont (a jelenlegi helyzet legyen 0)   m <fok> mozgas   v <rpm> sebesseg   t lassu stop");
+  Serial.println("L hatar-tanitas ki/be (elobb: z nullpont a fuggoleges alaphelyzetben, 0 elengedes, kezzel a ket vegallasig)");
   Serial.println("x vesz-stop (tengely)   X vesz-stop MINDEN motor (broadcast)   b busz   h sugo");
+}
+
+static void learnTick() {
+  if (!learning || millis() - lLast < 100) return;
+  lLast = millis();
+  float deg = 0;
+  if (axes[learnIdx].readAngleDeg(deg) != AxisResult::OK) {
+    Serial.println("Olvasasi hiba, a tanitas leall.");
+    learning = false;
+    return;
+  }
+  if (deg < lMin) lMin = deg;
+  if (deg > lMax) lMax = deg;
+  if (millis() - lPrint >= 500) {
+    lPrint = millis();
+    Serial.printf("szog %.1f  min %.1f  max %.1f\n", deg, lMin, lMax);
+  }
+}
+
+static void printLearned() {
+  const AxisConfig &c = axes[learnIdx].config();
+  const float margin = 3.0f;  // biztonsagi rahagyas a mechanikai utkozotol
+  if (lMax - lMin <= 2 * margin) {
+    Serial.println("Tul kicsi a bejart tartomany, nincs javaslat.");
+    return;
+  }
+  Serial.printf("Javasolt sor a config.h-ba (%.0f fok rahagyassal):\n", margin);
+  Serial.printf("    {%u, %.1ff, %s, %.1ff, %.1ff, %u, %u},\n", c.id, c.gearRatio, c.invert ? "true" : "false",
+                lMin + margin, lMax - margin, c.maxRpm, c.acc);
 }
 
 static void handle(char *line) {
@@ -85,6 +121,19 @@ static void handle(char *line) {
                       (unsigned long)rx, (unsigned long)be);
       break;
     }
+    case 'L':
+      if (!learning) {
+        learning = true;
+        learnIdx = sel;
+        lMin = 1e9f;
+        lMax = -1e9f;
+        lLast = 0;
+        Serial.println("HATAR-TANITAS: tamaszd ala a kart! '0' = tengely elengedese, majd told kezzel a ket vegallasig. Vege: L");
+      } else {
+        learning = false;
+        printLearned();
+      }
+      break;
     case 'h': printHelp(); break;
     default: break;
   }
@@ -101,6 +150,7 @@ void setup() {
 }
 
 void loop() {
+  learnTick();
   static char buf[40];
   static size_t n = 0;
   while (Serial.available()) {

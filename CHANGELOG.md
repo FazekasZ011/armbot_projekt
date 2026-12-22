@@ -1,5 +1,8 @@
 # Változások
 
+## v0.2.2
+- `axis_test`: `L` parancs, kézi határ-tanítás (javasolt `config.h` sort ad)
+
 ## v0.2.1 (hardveren még nem tesztelt)
 - 6 tengely (Armold mechanika, 26:1 áttétel), indulási határok és sebességek a `config.h`-ban
 
