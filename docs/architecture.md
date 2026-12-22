@@ -34,3 +34,9 @@ már most el kell dönteni; a 6-os CAN ID ezért szabadon marad.
 | v0.2 | 1-5 tengely: protokoll + device réteg, mozgás határokkal |
 | v0.3 | Gripper firmware (szervó, INA219) |
 | v0.4 | Soros parancsnyelv, PC / ROS 2 / Webots híd |
+
+## Mechanika: Sweep Dynamics Armold
+- 6 tengely, 750 g teher, 475 mm kinyúlás, 24 V / 10 A, 6 db NEMA17 motor (23 mm, 37,5 mm, 60 mm hosszú).
+- 26:1 cikloid hajtás ízületenként (MK8-tól; MK7: 20:1). A gyártó szerint hátrameghajtható, ezért
+  a letiltott vagy tápmentes kar leesik: mindig támaszd alá, a vészstop ezt nem akadályozza meg.
+- A határok és sebességek (`firmware/axis_test/config.h`) induló becslések, a gyártó nem adott ilyet.

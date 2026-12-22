@@ -1,4 +1,4 @@
-// v0.2.0 - Tengelyteszt soros parancsokkal (1-5 motor). Alacsony sebesség, szoftveres határok.
+// v0.2.1 - Tengelyteszt soros parancsokkal (1-6 motor). Alacsony sebesség, szoftveres határok.
 #include <axis.h>
 #include <twai_bus.h>
 #include <stdlib.h>
@@ -6,7 +6,7 @@
 
 TwaiBus bus;
 Axis axes[NUM_AXES] = {Axis(bus, AXES[0]), Axis(bus, AXES[1]), Axis(bus, AXES[2]),
-                       Axis(bus, AXES[3]), Axis(bus, AXES[4])};
+                       Axis(bus, AXES[3]), Axis(bus, AXES[4]), Axis(bus, AXES[5])};
 size_t sel = 0;
 float speedRpm = 30.0f;
 
