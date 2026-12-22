@@ -6,9 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: PC teszt
-        run: |
-          g++ -std=c++17 -Wall -Werror -Ilibraries/RobotCan/src tests/test_mks_protocol.cpp libraries/RobotCan/src/mks_protocol.cpp -o t
-          ./t
+        run: sh tests/run.sh
       - uses: arduino/setup-arduino-cli@v2
       - name: Firmware fordítás
         env:
@@ -17,3 +15,4 @@ jobs:
           arduino-cli core update-index --additional-urls $URL
           arduino-cli core install esp32:esp32@3.3.0 --additional-urls $URL
           arduino-cli compile --libraries libraries firmware/can_test
+          arduino-cli compile --libraries libraries firmware/axis_test

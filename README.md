@@ -24,8 +24,14 @@
 A `COM5` helyére a saját portod kerül. Ha a kiegészítőből fordítasz, másold vagy linkeld a
 `libraries/RobotCan` mappát a sketchbook `libraries` mappájába.
 
+## Sketchek
+| Sketch | Mire jó |
+|---|---|
+| `firmware/can_test` | 1 motor nyers lekérdezése |
+| `firmware/axis_test` | 1-5 tengely: nullázás, mozgás határokkal, leállítás |
+
 ## PC-s teszt
-    g++ -std=c++17 -Wall -Ilibraries/RobotCan/src tests/test_mks_protocol.cpp libraries/RobotCan/src/mks_protocol.cpp -o t && ./t
+    sh tests/run.sh
 
 ## Verziókezelés
 - `main`: mindig fordul és hardveren kipróbált.

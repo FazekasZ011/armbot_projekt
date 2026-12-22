@@ -1,0 +1,8 @@
+#!/bin/sh
+# PC-s tesztek (Linux / Git Bash / WSL). Gyökérből: sh tests/run.sh
+set -e
+SRC=libraries/RobotCan/src
+for t in test_mks_protocol test_axis; do
+  g++ -std=c++17 -Wall -Werror -I$SRC tests/$t.cpp $SRC/mks_protocol.cpp $SRC/axis.cpp -o /tmp/$t
+  /tmp/$t
+done

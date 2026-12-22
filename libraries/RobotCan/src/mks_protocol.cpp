@@ -19,6 +19,15 @@ Frame makeFrame(uint16_t id, Code code, const uint8_t *payload, size_t n) {
   return f;
 }
 
+Frame makeMoveAbs(uint16_t id, uint16_t speedRpm, uint8_t acc, int32_t axis) {
+  if (speedRpm > 3000 || axis < -8388607 || axis > 8388607) return Frame{};
+  const uint32_t a = static_cast<uint32_t>(axis) & 0xFFFFFF;
+  const uint8_t p[6] = {static_cast<uint8_t>(speedRpm >> 8), static_cast<uint8_t>(speedRpm & 0xFF), acc,
+                        static_cast<uint8_t>(a >> 16), static_cast<uint8_t>((a >> 8) & 0xFF),
+                        static_cast<uint8_t>(a & 0xFF)};
+  return makeFrame(id, MOVE_ABS, p, 6);
+}
+
 bool isValid(const Frame &f) {
   if (f.len < 2 || f.len > 8) return false;
   return checksum(f.id, f.data, f.len - 1) == f.data[f.len - 1];

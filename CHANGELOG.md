@@ -1,5 +1,10 @@
 # Változások
 
+## v0.2.0 (hardveren még nem tesztelt)
+- `Axis` osztály: állapot, szög, enable, nullázás, mozgás szoftveres határokkal, leállítás
+- `CanTransport` interfész + `TwaiBus` (ESP32), hamis motoros PC-s tesztek
+- `axis_test` sketch (1-5 tengely, soros parancsok)
+
 ## v0.1.0 (hardveren még nem tesztelt)
 - Repó-struktúra és dokumentáció
 - `RobotCan` protokollkönyvtár (ellenőrzőösszeg, keretépítés, válaszértelmezés)
