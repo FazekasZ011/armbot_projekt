@@ -1,0 +1,101 @@
+#include "json_out.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace {
+
+struct Out {
+  char *p;
+  size_t cap;
+  size_t n;
+  bool ok;
+};
+
+void app(Out &o, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+void app(Out &o, const char *fmt, ...) {
+  if (!o.ok) return;
+  va_list ap;
+  va_start(ap, fmt);
+  const int r = vsnprintf(o.p + o.n, o.cap - o.n, fmt, ap);
+  va_end(ap);
+  if (r < 0 || static_cast<size_t>(r) >= o.cap - o.n) o.ok = false;
+  else o.n += static_cast<size_t>(r);
+}
+
+size_t done(const Out &o) { return o.ok ? o.n : 0; }
+
+}  // namespace
+
+size_t jsonEscape(char *dst, size_t cap, const char *src) {
+  if (cap == 0) return 0;
+  size_t n = 0;
+  for (; *src; ++src) {
+    const unsigned char c = static_cast<unsigned char>(*src);
+    char tmp[8];
+    const char *rep = nullptr;
+    if (c == '"') rep = "\\\"";
+    else if (c == '\\') rep = "\\\\";
+    else if (c == '\n') rep = "\\n";
+    else if (c == '\r') rep = "\\r";
+    else if (c == '\t') rep = "\\t";
+    else if (c < 0x20) { snprintf(tmp, sizeof tmp, "\\u%04x", c); rep = tmp; }
+    if (rep) {
+      const size_t l = strlen(rep);
+      if (n + l >= cap) break;
+      memcpy(dst + n, rep, l);
+      n += l;
+    } else {
+      if (n + 1 >= cap) break;
+      dst[n++] = static_cast<char>(c);
+    }
+  }
+  dst[n] = 0;
+  return n;
+}
+
+size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, size_t clients,
+                       int learnId, float learnMin, float learnMax) {
+  Out o{dst, cap, 0, true};
+  app(o, "{\"t\":\"st\",\"armed\":%d,\"cl\":%u,\"learn\":{\"id\":%d,\"min\":%.2f,\"max\":%.2f},\"axes\":[",
+      armed ? 1 : 0, static_cast<unsigned>(clients), learnId, learnMin, learnMax);
+  for (size_t i = 0; i < n; i++)
+    app(o, "%s{\"id\":%u,\"on\":%d,\"en\":%d,\"s\":%u,\"d\":%.2f}", i ? "," : "", a[i].id, a[i].online ? 1 : 0,
+        a[i].enabled ? 1 : 0, a[i].status, a[i].deg);
+  app(o, "]}");
+  return done(o);
+}
+
+size_t buildConfigJson(char *dst, size_t cap, const AxisConfig *c, size_t n) {
+  Out o{dst, cap, 0, true};
+  app(o, "{\"t\":\"cfg\",\"axes\":[");
+  for (size_t i = 0; i < n; i++)
+    app(o, "%s{\"id\":%u,\"gear\":%.3f,\"inv\":%d,\"min\":%.1f,\"max\":%.1f,\"rpm\":%u,\"acc\":%u}", i ? "," : "",
+        c[i].id, c[i].gearRatio, c[i].invert ? 1 : 0, c[i].minDeg, c[i].maxDeg, c[i].maxRpm, c[i].acc);
+  app(o, "]}");
+  return done(o);
+}
+
+size_t buildLogJson(char *dst, size_t cap, const char *msg) {
+  char esc[256];
+  jsonEscape(esc, sizeof esc, msg);
+  Out o{dst, cap, 0, true};
+  app(o, "{\"t\":\"log\",\"m\":\"%s\"}", esc);
+  return done(o);
+}
+
+size_t buildNetJson(char *dst, size_t cap, const char *mode, const char *ip, const char *ssid) {
+  char m[16], i[32], s[100];
+  jsonEscape(m, sizeof m, mode);
+  jsonEscape(i, sizeof i, ip);
+  jsonEscape(s, sizeof s, ssid);
+  Out o{dst, cap, 0, true};
+  app(o, "{\"t\":\"net\",\"mode\":\"%s\",\"ip\":\"%s\",\"ssid\":\"%s\"}", m, i, s);
+  return done(o);
+}
+
+size_t buildLearnedJson(char *dst, size_t cap, int id, float mn, float mx) {
+  Out o{dst, cap, 0, true};
+  app(o, "{\"t\":\"learned\",\"id\":%d,\"min\":%.2f,\"max\":%.2f}", id, mn, mx);
+  return done(o);
+}

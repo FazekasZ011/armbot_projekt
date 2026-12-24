@@ -1,0 +1,21 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include "axis.h"
+
+struct AxisSnap {
+  uint8_t id;
+  bool online;
+  bool enabled;
+  uint8_t status;  // MKS futási állapot (0xF1)
+  float deg;
+};
+
+// Mind a nullával tér vissza, ha nem fér a pufferbe; különben az írt karakterek száma.
+size_t jsonEscape(char *dst, size_t cap, const char *src);
+size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, size_t clients,
+                       int learnId, float learnMin, float learnMax);
+size_t buildConfigJson(char *dst, size_t cap, const AxisConfig *c, size_t n);
+size_t buildLogJson(char *dst, size_t cap, const char *msg);
+size_t buildNetJson(char *dst, size_t cap, const char *mode, const char *ip, const char *ssid);
+size_t buildLearnedJson(char *dst, size_t cap, int id, float mn, float mx);

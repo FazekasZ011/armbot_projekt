@@ -30,10 +30,10 @@ már most el kell dönteni; a 6-os CAN ID ezért szabadon marad.
 ## Ütemterv
 | Verzió | Tartalom |
 |---|---|
-| v0.1 | 1 motor: állapot, enkóder, enable |
-| v0.2 | 1-5 tengely: protokoll + device réteg, mozgás határokkal |
-| v0.3 | Gripper firmware (szervó, INA219) |
-| v0.4 | Soros parancsnyelv, PC / ROS 2 / Webots híd |
+| v0.3 | `brain`: parancsnyelv, WiFi, weboldal, flash-konfig, OTA |
+| v0.4 | Gripper firmware (szervó, INA219), a weboldalon is |
+| v0.5 | ROS 2 híd (PC-n), URDF, kinematika, pályatervezés |
+| v0.6 | Weboldal: valós idejű 3D modell, pályák |
 
 ## Mechanika: Sweep Dynamics Armold
 - 6 tengely, 750 g teher, 475 mm kinyúlás, 24 V / 10 A, 6 db NEMA17 motor (23 mm, 37,5 mm, 60 mm hosszú).

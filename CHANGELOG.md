@@ -1,5 +1,9 @@
 # Változások
 
+## v0.3.0 (hardveren még nem tesztelt)
+- `firmware/brain`: soros + WebSocket parancsnyelv, WiFi (STA, ha nincs: saját hotspot), weboldal, konfiguráció flash-ben, ARM és kapcsolat-figyelés, OTA
+- `cmd_parser`, `json_out` (PC-n tesztelve), weboldal-teszt (jsdom), CI: brain fordítás + `.bin` artifact
+
 ## v0.2.2
 - `axis_test`: `L` parancs, kézi határ-tanítás (javasolt `config.h` sort ad)
 

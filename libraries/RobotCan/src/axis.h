@@ -21,6 +21,10 @@ class Axis {
   Axis(CanTransport &bus, const AxisConfig &cfg) : bus_(bus), cfg_(cfg) {}
 
   uint8_t id() const { return cfg_.id; }
+  void setConfig(const AxisConfig &c) { cfg_ = c; }
+  void setTimeoutMs(uint32_t t) { timeoutMs_ = t; }
+  // Ízületi fok/s -> motor RPM az áttétellel (1 RPM motor = 6 fok/s motoron)
+  float rpmForDegPerSec(float dps) const { return dps * cfg_.gearRatio / 6.0f; }
   const AxisConfig &config() const { return cfg_; }
 
   AxisResult readStatus(uint8_t &status);        // 1 = áll, 2/3 = gyorsul/lassul, 4 = teljes sebesség

@@ -1,0 +1,159 @@
+#include "cmd_parser.h"
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+namespace {
+
+int split(char *s, char **argv, int maxn) {
+  int n = 0;
+  while (*s && n < maxn) {
+    while (*s == ' ' || *s == '\t') s++;
+    if (!*s) break;
+    argv[n++] = s;
+    while (*s && *s != ' ' && *s != '\t') s++;
+    if (*s) *s++ = 0;
+  }
+  return n;
+}
+
+bool eq(const char *a, const char *b) { return strcasecmp(a, b) == 0; }
+
+bool toF(const char *s, float &v) {
+  char *e;
+  const double d = strtod(s, &e);
+  if (e == s || *e) return false;
+  if (!(d > -1e6 && d < 1e6)) return false;
+  v = static_cast<float>(d);
+  return true;
+}
+
+bool toI(const char *s, int &v) {
+  char *e;
+  const long l = strtol(s, &e, 10);
+  if (e == s || *e) return false;
+  v = static_cast<int>(l);
+  return true;
+}
+
+bool toFlag(const char *s, int &v) {
+  if (!strcmp(s, "0")) v = 0;
+  else if (!strcmp(s, "1")) v = 1;
+  else return false;
+  return true;
+}
+
+bool toJoint(const char *s, size_t n, bool allowAll, int8_t &j) {
+  if (allowAll && eq(s, "all")) { j = -1; return true; }
+  int v;
+  if (!toI(s, v) || v < 1 || v > static_cast<int>(n)) return false;
+  j = static_cast<int8_t>(v - 1);
+  return true;
+}
+
+}  // namespace
+
+bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&err) {
+  out = Command{};
+  char buf[128];
+  size_t len = strlen(line);
+  if (len >= sizeof buf) { err = "tul hosszu parancs"; return false; }
+  memcpy(buf, line, len + 1);
+  while (len && (buf[len - 1] == '\r' || buf[len - 1] == '\n' || buf[len - 1] == ' ')) buf[--len] = 0;
+  char *p = buf;
+  while (*p == ' ' || *p == '\t') p++;
+  if (!*p) { err = "ures parancs"; return false; }
+
+  // wifi <ssid>|<jelszo>: az SSID szóközt is tartalmazhat
+  if (strncasecmp(p, "wifi ", 5) == 0) {
+    char *rest = p + 5;
+    while (*rest == ' ') rest++;
+    char *bar = strchr(rest, '|');
+    const char *pass = "";
+    if (bar) { *bar = 0; pass = bar + 1; }
+    const size_t sl = strlen(rest), pl = strlen(pass);
+    if (sl == 0 || sl > 32) { err = "az SSID 1-32 karakter"; return false; }
+    if (pl != 0 && (pl < 8 || pl > 63)) { err = "a WPA2 jelszo 8-63 karakter (vagy ures)"; return false; }
+    out.cmd = Cmd::WIFI_SET;
+    memcpy(out.ssid, rest, sl + 1);
+    memcpy(out.pass, pass, pl + 1);
+    return true;
+  }
+
+  char *argv[10];
+  const int argc = split(p, argv, 10);
+  const char *c = argv[0];
+
+  if (eq(c, "ping")) { out.cmd = Cmd::PING; return true; }
+  if (eq(c, "estop")) { out.cmd = Cmd::ESTOP; return true; }
+  if (eq(c, "cfg?")) { out.cmd = Cmd::CFG_GET; return true; }
+  if (eq(c, "wifi?")) { out.cmd = Cmd::WIFI_GET; return true; }
+  if (eq(c, "reboot")) { out.cmd = Cmd::REBOOT; return true; }
+  if (eq(c, "help")) { out.cmd = Cmd::HELP; return true; }
+
+  if (eq(c, "arm")) {
+    if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "arm 0|1"; return false; }
+    out.cmd = Cmd::ARM;
+    return true;
+  }
+  if (eq(c, "stop")) {
+    if (argc != 2 || !toJoint(argv[1], numAxes, true, out.joint)) { err = "stop <1-N|all>"; return false; }
+    out.cmd = Cmd::STOP;
+    return true;
+  }
+  if (eq(c, "en")) {
+    if (argc != 3 || !toJoint(argv[1], numAxes, true, out.joint) || !toFlag(argv[2], out.flag)) {
+      err = "en <1-N|all> <0|1>";
+      return false;
+    }
+    out.cmd = Cmd::ENABLE;
+    return true;
+  }
+  if (eq(c, "zero")) {
+    if (argc != 2 || !toJoint(argv[1], numAxes, false, out.joint)) { err = "zero <1-N>"; return false; }
+    out.cmd = Cmd::ZERO;
+    return true;
+  }
+  if (eq(c, "move") || eq(c, "jog")) {
+    const bool isMove = eq(c, "move");
+    if ((argc != 3 && argc != 4) || !toJoint(argv[1], numAxes, false, out.joint) || !toF(argv[2], out.value)) {
+      err = isMove ? "move <1-N> <fok> [fok/s]" : "jog <1-N> <fok> [fok/s]";
+      return false;
+    }
+    if (argc == 4 && (!toF(argv[3], out.speed) || out.speed <= 0 || out.speed > 360)) {
+      err = "a sebesseg 0-360 fok/s";
+      return false;
+    }
+    out.cmd = isMove ? Cmd::MOVE : Cmd::JOG;
+    return true;
+  }
+  if (eq(c, "learn")) {
+    if (argc != 3 || !toJoint(argv[1], numAxes, false, out.joint) || !toFlag(argv[2], out.flag)) {
+      err = "learn <1-N> <0|1>";
+      return false;
+    }
+    out.cmd = Cmd::LEARN;
+    return true;
+  }
+  if (eq(c, "cfg")) {
+    int inv, rpm, acc;
+    float gear, mn, mx;
+    if (argc != 8 || !toJoint(argv[1], numAxes, false, out.joint) || !toF(argv[2], gear) ||
+        !toFlag(argv[3], inv) || !toF(argv[4], mn) || !toF(argv[5], mx) || !toI(argv[6], rpm) ||
+        !toI(argv[7], acc)) {
+      err = "cfg <1-N> <attetel> <inv 0|1> <min> <max> <maxrpm> <acc>";
+      return false;
+    }
+    if (gear < 0.1f || gear > 1000.0f) { err = "az attetel 0.1-1000"; return false; }
+    if (mn >= mx || mn < -3000 || mx > 3000) { err = "ervenytelen hatarok"; return false; }
+    if (rpm < 1 || rpm > 3000) { err = "maxrpm 1-3000"; return false; }
+    if (acc < 0 || acc > 255) { err = "acc 0-255"; return false; }
+    out.cmd = Cmd::CFG_SET;
+    out.cfg = AxisConfig{static_cast<uint8_t>(out.joint + 1), gear, inv == 1, mn, mx,
+                         static_cast<uint16_t>(rpm), static_cast<uint8_t>(acc)};
+    return true;
+  }
+  err = "ismeretlen parancs (help)";
+  return false;
+}

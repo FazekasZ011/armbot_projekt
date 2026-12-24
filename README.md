@@ -28,7 +28,8 @@ A `COM5` helyére a saját portod kerül. Ha a kiegészítőből fordítasz, má
 | Sketch | Mire jó |
 |---|---|
 | `firmware/can_test` | 1 motor nyers lekérdezése |
-| `firmware/axis_test` | 1-5 tengely: nullázás, mozgás határokkal, leállítás |
+| `firmware/axis_test` | 1-6 tengely: nullázás, mozgás határokkal, leállítás (soros) |
+| `firmware/brain` | **A fő program:** WiFi + weboldal + soros konzol, konfiguráció flash-ben, OTA |
 
 ## PC-s teszt
     sh tests/run.sh
@@ -38,3 +39,10 @@ A `COM5` helyére a saját portod kerül. Ha a kiegészítőből fordítasz, má
 - Munka `feature/<téma>` ágon, utána merge a `main`-be.
 - Commit: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`.
 - Verzió: `vMAJOR.MINOR.PATCH` tag + `CHANGELOG.md` bejegyzés.
+
+## A fő program (brain) feltöltése
+    arduino-cli compile --libraries libraries --upload -p COM5 firmware/brain
+Utána: csatlakozz a **Armold-Robot** hotspotra (jelszó: `armold-robot`), böngészőben `http://192.168.4.1`.
+Saját hálózat: a weboldal WiFi kártyáján add meg az SSID-t és a WPA2 jelszót, utána `http://armold.local`.
+Firmware-frissítés később böngészőből: GitHub Actions -> a futás `brain-wroom32` artifactja (`brain.ino.bin`) -> weboldal "Firmware frissítés".
+A parancsnyelv: `docs/ws-protocol.md`.

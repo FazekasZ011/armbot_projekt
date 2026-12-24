@@ -1,0 +1,71 @@
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include "cmd_parser.h"
+
+static bool parse(const char *l, Command &c, const char *&err) { return parseCommand(l, 6, c, err); }
+
+int main() {
+  Command c;
+  const char *err = "";
+
+  assert(parse("ping", c, err) && c.cmd == Cmd::PING);
+  assert(parse("  PING \r\n", c, err) && c.cmd == Cmd::PING);
+  assert(parse("estop", c, err) && c.cmd == Cmd::ESTOP);
+  assert(parse("arm 1", c, err) && c.cmd == Cmd::ARM && c.flag == 1);
+  assert(parse("arm 0", c, err) && c.flag == 0);
+  assert(!parse("arm 2", c, err));
+  assert(!parse("arm", c, err));
+
+  assert(parse("stop all", c, err) && c.cmd == Cmd::STOP && c.joint == -1);
+  assert(parse("stop 3", c, err) && c.joint == 2);
+  assert(!parse("stop 7", c, err));
+  assert(!parse("stop 0", c, err));
+
+  assert(parse("en all 0", c, err) && c.cmd == Cmd::ENABLE && c.joint == -1 && c.flag == 0);
+  assert(parse("en 2 1", c, err) && c.joint == 1 && c.flag == 1);
+
+  assert(parse("zero 1", c, err) && c.cmd == Cmd::ZERO && c.joint == 0);
+  assert(!parse("zero all", c, err));
+
+  assert(parse("move 2 -12.5", c, err) && c.cmd == Cmd::MOVE && c.joint == 1 && fabsf(c.value + 12.5f) < 1e-6f &&
+         c.speed == 0);
+  assert(parse("move 1 30 45", c, err) && fabsf(c.speed - 45.0f) < 1e-6f);
+  assert(parse("jog 6 5", c, err) && c.cmd == Cmd::JOG && c.joint == 5);
+  assert(!parse("move 1 abc", c, err));
+  assert(!parse("move 1 10 0", c, err));      // 0 fok/s nem érvényes
+  assert(!parse("move 1 10 400", c, err));    // túl gyors
+  assert(!parse("move 1 nan", c, err));
+  assert(!parse("move 1 1e9", c, err));
+
+  assert(parse("learn 4 1", c, err) && c.cmd == Cmd::LEARN && c.joint == 3 && c.flag == 1);
+
+  assert(parse("cfg? ", c, err) && c.cmd == Cmd::CFG_GET);
+  assert(parse("cfg 2 26 1 -60 60.5 130 50", c, err) && c.cmd == Cmd::CFG_SET && c.cfg.id == 2 &&
+         c.cfg.gearRatio == 26.0f && c.cfg.invert && c.cfg.minDeg == -60.0f && c.cfg.maxDeg == 60.5f &&
+         c.cfg.maxRpm == 130 && c.cfg.acc == 50);
+  assert(!parse("cfg 2 26 1 60 -60 130 50", c, err));   // min >= max
+  assert(!parse("cfg 2 0 1 -60 60 130 50", c, err));    // áttétel 0
+  assert(!parse("cfg 2 26 1 -60 60 0 50", c, err));     // rpm 0
+  assert(!parse("cfg 2 26 1 -60 60 130 300", c, err));  // acc > 255
+  assert(!parse("cfg 2 26 1 -60 60 130", c, err));      // kevés argumentum
+
+  assert(parse("wifi Otthon Net|titkos1234", c, err) && c.cmd == Cmd::WIFI_SET && !strcmp(c.ssid, "Otthon Net") &&
+         !strcmp(c.pass, "titkos1234"));
+  assert(parse("wifi Nyilt", c, err) && !strcmp(c.ssid, "Nyilt") && c.pass[0] == 0);
+  assert(!parse("wifi Otthon|rovid", c, err));          // WPA2: min. 8 karakter
+  assert(!parse("wifi |titkos1234", c, err));           // üres SSID
+  assert(parse("wifi?", c, err) && c.cmd == Cmd::WIFI_GET);
+
+  assert(!parse("", c, err));
+  assert(!parse("   ", c, err));
+  assert(!parse("repul", c, err));
+
+  char longLine[300];
+  memset(longLine, 'a', sizeof longLine);
+  longLine[299] = 0;
+  assert(!parse(longLine, c, err));
+
+  std::puts("OK");
+}

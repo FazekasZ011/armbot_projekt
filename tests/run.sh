@@ -2,7 +2,7 @@
 # PC-s tesztek (Linux / Git Bash / WSL). Gyökérből: sh tests/run.sh
 set -e
 SRC=libraries/RobotCan/src
-for t in test_mks_protocol test_axis; do
-  g++ -std=c++17 -Wall -Werror -I$SRC tests/$t.cpp $SRC/mks_protocol.cpp $SRC/axis.cpp -o /tmp/$t
+for t in test_mks_protocol test_axis test_cmd_parser test_json; do
+  g++ -std=c++17 -Wall -Werror -I$SRC tests/$t.cpp $SRC/mks_protocol.cpp $SRC/axis.cpp $SRC/cmd_parser.cpp $SRC/json_out.cpp -o /tmp/$t
   /tmp/$t
 done

@@ -5,8 +5,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: PC teszt
+      - name: PC teszt (protokoll, parancsok, JSON)
         run: sh tests/run.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Weboldal teszt
+        run: |
+          cd tests/page
+          npm install
+          node page.test.js
       - uses: arduino/setup-arduino-cli@v2
       - name: Firmware fordítás
         env:
@@ -16,3 +24,9 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.0 --additional-urls $URL
           arduino-cli compile --libraries libraries firmware/can_test
           arduino-cli compile --libraries libraries firmware/axis_test
+          arduino-cli compile --fqbn esp32:esp32:esp32 --libraries libraries --output-dir build/brain-wroom32 firmware/brain
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc --libraries libraries firmware/brain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brain-wroom32
+          path: build/brain-wroom32/brain.ino.bin
