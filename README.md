@@ -45,4 +45,5 @@ A `COM5` helyére a saját portod kerül. Ha a kiegészítőből fordítasz, má
 Utána: csatlakozz a **Armold-Robot** hotspotra (jelszó: `armold-robot`), böngészőben `http://192.168.4.1`.
 Saját hálózat: a weboldal WiFi kártyáján add meg az SSID-t és a WPA2 jelszót, utána `http://armold.local`.
 Firmware-frissítés később böngészőből: GitHub Actions -> a futás `brain-wroom32` artifactja (`brain.ino.bin`) -> weboldal "Firmware frissítés".
-A parancsnyelv: `docs/ws-protocol.md`.
+A parancsnyelv és az adatformátumok: `docs/ws-protocol.md`.
+A firmware **Virtual módban** indul (a kar nem mozog). Mozgáshoz: PHYSICAL gomb, majd ARM.

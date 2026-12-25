@@ -1,50 +1,122 @@
 const {JSDOM}=require('jsdom');const fs=require('fs');const assert=require('assert');
 const src=fs.readFileSync(__dirname+'/../../firmware/brain/page.h','utf8');
 const html=src.slice(src.indexOf('R"HTML(')+7,src.lastIndexOf(')HTML"'));
-const sent=[];let sock;
+const sent=[],calls=[],alerts=[];let sock;
+const store={positions:'Home|Alap|0.00,0.00,0.00,0.00,0.00,0.00\n',sequences:'Regi|Home:20:500\n'};
 class WS{constructor(u){sock=this;this.url=u;this.readyState=1;setTimeout(()=>this.onopen&&this.onopen(),0)}send(t){sent.push(t)}close(){}}
 const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://armold.local/',pretendToBeVisual:true,
-  beforeParse(w){w.WebSocket=WS;w.confirm=()=>true;}});
+  beforeParse(w){w.WebSocket=WS;w.confirm=()=>true;w.alert=m=>alerts.push(m);
+    w.fetch=async(u,o)=>{const k=u.replace('/data/','');calls.push({u,o});
+      if(o&&o.method==='POST'){store[k]=o.body;return{ok:true,text:async()=>'OK'}}
+      return{ok:true,text:async()=>store[k]||''}}}});
 const w=dom.window,d=w.document;
 const feed=o=>sock.onmessage({data:JSON.stringify(o)});
 const click=s=>d.querySelector(s).click();
-setTimeout(()=>{
-  assert(sock.url==='ws://armold.local/ws');
-  assert(sent.includes('cfg?')&&sent.includes('wifi?'),'connect handshake');
-  const axes=[1,2,3,4,5,6].map(i=>({id:i,gear:26,inv:0,min:-90,max:90,rpm:130,acc:50}));
-  feed({t:'cfg',axes});
-  assert.strictEqual(d.querySelectorAll('#joints .card').length,6);
-  feed({t:'st',armed:0,cl:1,learn:{id:0,min:0,max:0},axes:[{id:1,on:1,en:1,s:1,d:9.99},...[2,3,4,5,6].map(i=>({id:i,on:0,en:0,s:0,d:0}))]});
-  const c1=d.querySelectorAll('#joints .card')[0];
-  assert.strictEqual(c1.querySelector('.a').textContent,'9.99');
-  assert(c1.querySelector('.dot').className.includes('on'));
-  assert.strictEqual(c1.querySelector('.st').textContent,'áll');
-  assert.strictEqual(d.querySelectorAll('#joints .card')[1].querySelector('.st').textContent,'offline');
-  assert.strictEqual(d.querySelector('#arm').textContent,'ARM: ki');
-  // gombok -> parancsok
-  sent.length=0;
-  click('#arm'); assert.strictEqual(sent.pop(),'arm 1');
-  click('#estopb'); assert.strictEqual(sent.pop(),'estop');
-  c1.querySelector('.tg').value='25';c1.querySelector('.mv').click(); assert.strictEqual(sent.pop(),'move 1 25 20');
-  c1.querySelector('.jp').click(); assert.strictEqual(sent.pop(),'jog 1 5 20');
-  c1.querySelector('.jm').click(); assert.strictEqual(sent.pop(),'jog 1 -5 20');
-  c1.querySelector('.en').click(); assert.strictEqual(sent.pop(),'en 1 0');   // most enabled -> disable
-  c1.querySelector('.zero').click(); assert.strictEqual(sent.pop(),'zero 1');
-  c1.querySelector('.learn').click(); assert.strictEqual(sent.pop(),'learn 1 1');
-  c1.querySelector('.save').click(); assert.strictEqual(sent.pop(),'cfg 1 26 0 -90 90 130 50');
-  click('#stopall'); assert.strictEqual(sent.pop(),'stop all');
+const tick=()=>new Promise(r=>setTimeout(r,10));
+const axes=(f)=>[1,2,3,4,5,6].map(i=>f(i));
+const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},axes:axes(fn),...extra});
+(async()=>{
+  await tick();
+  assert.strictEqual(sock.url,'ws://armold.local/ws');
+  assert(sent.includes('cfg?')&&sent.includes('wifi?'),'handshake');
+  assert(calls.some(c=>c.u==='/data/positions')&&calls.some(c=>c.u==='/data/sequences'),'adatok betoltese');
+  await tick();
+  // betöltött adatok megjelennek
+  assert(d.querySelector('#plist').textContent.includes('Home'));
+  assert(d.querySelector('#slist').textContent.includes('Regi'));
+
+  feed({t:'cfg',axes:axes(i=>({id:i,gear:26,inv:0,min:-90,max:90,rpm:130,acc:50}))});
+  assert.strictEqual(d.querySelectorAll('#rows .jr').length,6);
+  assert.strictEqual(d.querySelectorAll('#joints .sub').length,6);
+  const r1=d.querySelectorAll('#rows .jr')[0];
+  assert.strictEqual(r1.querySelector('input').min,'-90');assert.strictEqual(r1.querySelector('.nm').textContent,'BASE');
+
+  // virtuális mód: v értékek látszanak, ARM rejtett, Sync látszik
+  feed(st(1,0,i=>({id:i,on:i===1?1:0,en:1,s:1,d:9.99,v:i===1?12.5:0})));
+  assert(d.querySelector('#mvirt').classList.contains('act'));
+  assert(d.querySelector('#arm').hidden && !d.querySelector('#sync').hidden);
+  assert.strictEqual(r1.querySelector('.val').textContent,'12.5°');
+  assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 online');
+
+  // fizikai mód: d értékek, ARM látszik
+  sent.length=0;click('#mphys');assert.strictEqual(sent.pop(),'mode physical');
+  feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:i===1?9.99:0,v:50})));
+  assert(d.querySelector('#mphys').classList.contains('act'));
+  assert(!d.querySelector('#arm').hidden && d.querySelector('#sync').hidden);
+  assert.strictEqual(r1.querySelector('.val').textContent,'10.0°');
+  click('#arm');assert.strictEqual(sent.pop(),'arm 1');
+  feed(st(0,1,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));
+  assert.strictEqual(d.querySelector('#arm').textContent,'ARM: be');
+  click('#mvirt');assert.strictEqual(sent.pop(),'mode virtual');
+
+  // csúszka: húzás közben nem írja felül az állapot, elengedéskor move megy
+  const s2=d.querySelectorAll('#rows .jr')[1].querySelector('input');
+  s2.value='15';s2.dispatchEvent(new w.Event('input'));
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));
+  assert.strictEqual(s2.value,'15');
+  s2.dispatchEvent(new w.Event('change'));assert.strictEqual(sent.pop(),'move 2 15 20');
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:i===2?15:0})));
+  assert.strictEqual(s2.value,'15');
+
+  // home / sync / estop / sebesség
+  d.querySelector('#gsp').value='35';
+  click('#home');assert.strictEqual(sent.pop(),'home 35');
+  click('#sync');assert.strictEqual(sent.pop(),'sync');
+  click('#estop');assert.strictEqual(sent.pop(),'estop');
+  d.querySelector('#gsp').value='20';
+
+  // pozíció mentése
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:i===2?15:(i===1?-3.5:0)})));
+  d.querySelector('#pname').value='Fel|veszem;';d.querySelector('#pfolder').value='Munka';
+  calls.length=0;click('#psave');await tick();
+  const post=calls.find(c=>c.o&&c.o.method==='POST'&&c.u==='/data/positions');
+  assert(post,'pozicio POST');
+  assert(post.o.body.includes('Fel veszem|Munka|-3.50,15.00,0.00,0.00,0.00,0.00'),post.o.body);
+  assert(d.querySelector('#plist').textContent.includes('Fel veszem'));
+  assert(d.querySelector('#plist').textContent.includes('Munka'));
+  // Go
+  const go=[...d.querySelectorAll('#plist .prow')].find(r=>r.textContent.includes('Fel veszem')).querySelector('button.pri');
+  go.click();assert.strictEqual(sent.pop(),'movej -3.5 15 0 0 0 0 20');
+  // nevet kérő riasztás
+  d.querySelector('#pname').value='';click('#psave');assert(alerts.pop().includes('nevet'));
+
+  // szekvencia szerkesztő
+  click('#snew');
+  d.querySelector('#sname').value='Korbe';d.querySelector('#sname').dispatchEvent(new w.Event('input'));
+  click('#sadd');click('#sadd');
+  const sels=d.querySelectorAll('#ssteps select');assert.strictEqual(sels.length,2);
+  sels[1].value='Fel veszem';sels[1].dispatchEvent(new w.Event('change'));
+  const ins=d.querySelectorAll('#ssteps input');
+  ins[0].value='25';ins[0].dispatchEvent(new w.Event('change'));
+  ins[3].value='1200';ins[3].dispatchEvent(new w.Event('change'));
+  calls.length=0;click('#ssave');await tick();
+  const sp=calls.find(c=>c.o&&c.o.method==='POST'&&c.u==='/data/sequences');
+  assert(sp&&sp.o.body.includes('Korbe|Home:25:500;Fel veszem:20:1200'),sp&&sp.o.body);
+  assert(d.querySelector('#sed').hidden);
+  const row=[...d.querySelectorAll('#slist .prow')].find(r=>r.textContent.includes('Korbe'));
+  const b=row.querySelectorAll('button');
+  b[0].click();assert.strictEqual(sent.pop(),'seq run Korbe');
+  b[1].click();assert.strictEqual(sent.pop(),'seq loop Korbe');
+  click('#sstop');assert.strictEqual(sent.pop(),'seq stop');
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0}),{seq:{i:2,n:3}}));
+  assert(d.querySelector('#seqinfo').textContent.includes('2/3'));
+
+  // üzembe helyezési kártyák
+  const c1=d.querySelectorAll('#joints .sub')[0];
+  c1.querySelector('.jp').click();assert.strictEqual(sent.pop(),'jog 1 5 20');
+  c1.querySelector('.jm').click();assert.strictEqual(sent.pop(),'jog 1 -5 20');
+  c1.querySelector('.en').click();assert.strictEqual(sent.pop(),'en 1 0');
+  c1.querySelector('.zero').click();assert.strictEqual(sent.pop(),'zero 1');
+  c1.querySelector('.learn').click();assert.strictEqual(sent.pop(),'learn 1 1');
+  c1.querySelector('.save').click();assert.strictEqual(sent.pop(),'cfg 1 26 0 -90 90 130 50');
+  click('#stopall');assert.strictEqual(sent.pop(),'stop all');
+  feed({t:'learned',id:1,min:-30,max:50});c1.querySelector('.apply').click();
+  assert.strictEqual(c1.querySelector('.mn').value,'-27.0');assert.strictEqual(c1.querySelector('.mx').value,'47.0');
+
   d.querySelector('#ssid').value='Otthon';d.querySelector('#wpass').value='titkos1234';click('#wsave');
   assert.strictEqual(sent.pop(),'wifi Otthon|titkos1234');
-  // armed + tanítás állapot
-  feed({t:'st',armed:1,cl:1,learn:{id:1,min:-5,max:40},axes:[{id:1,on:1,en:0,s:1,d:12},...[2,3,4,5,6].map(i=>({id:i,on:0,en:0,s:0,d:0}))]});
-  assert.strictEqual(d.querySelector('#arm').textContent,'ARM: be');
-  assert(c1.querySelector('.lr').textContent.includes('tanítás'));
-  assert.strictEqual(c1.querySelector('.en').textContent,'Enable');
-  c1.querySelector('.learn').click(); assert.strictEqual(sent.pop(),'learn 1 0');
-  feed({t:'learned',id:1,min:-30,max:50});
-  c1.querySelector('.apply').click();
-  assert.strictEqual(c1.querySelector('.mn').value,'-27.0');assert.strictEqual(c1.querySelector('.mx').value,'47.0');
-  feed({t:'log',m:'teszt <b>x</b>'}); assert(d.querySelector('#log').textContent.includes('teszt <b>x</b>'));
-  feed({t:'net',mode:'AP',ip:'192.168.4.1',ssid:'Armold-Robot'}); assert(d.querySelector('#net').textContent.includes('192.168.4.1'));
+  feed({t:'log',m:'teszt <b>x</b>'});assert(d.querySelector('#log').textContent.includes('teszt <b>x</b>'));
+  assert.strictEqual(d.querySelector('#log').querySelectorAll('b').length,0);
+  feed({t:'net',mode:'AP',ip:'192.168.4.1',ssid:'Armold-Robot'});assert(d.querySelector('#net').textContent.includes('192.168.4.1'));
   console.log('PAGE TEST OK');process.exit(0);
-},50);
+})().catch(e=>{console.error(e);process.exit(1)});

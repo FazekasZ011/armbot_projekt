@@ -8,13 +8,14 @@ struct AxisSnap {
   bool online;
   bool enabled;
   uint8_t status;  // MKS futási állapot (0xF1)
-  float deg;
+  float deg;      // fizikai szög
+  float virt;     // virtuális szög
 };
 
 // Mind a nullával tér vissza, ha nem fér a pufferbe; különben az írt karakterek száma.
 size_t jsonEscape(char *dst, size_t cap, const char *src);
-size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, size_t clients,
-                       int learnId, float learnMin, float learnMax);
+size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, bool virtualMode,
+                       size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount);
 size_t buildConfigJson(char *dst, size_t cap, const AxisConfig *c, size_t n);
 size_t buildLogJson(char *dst, size_t cap, const char *msg);
 size_t buildNetJson(char *dst, size_t cap, const char *mode, const char *ip, const char *ssid);

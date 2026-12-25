@@ -81,8 +81,27 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
     return true;
   }
 
-  char *argv[10];
-  const int argc = split(p, argv, 10);
+  // seq run|loop <név>: a név szóközt is tartalmazhat
+  if (strncasecmp(p, "seq ", 4) == 0) {
+    char *rest = p + 4;
+    while (*rest == ' ') rest++;
+    if (strcasecmp(rest, "stop") == 0) { out.cmd = Cmd::SEQ_STOP; return true; }
+    bool loop;
+    if (strncasecmp(rest, "run ", 4) == 0) loop = false;
+    else if (strncasecmp(rest, "loop ", 5) == 0) loop = true;
+    else { err = "seq run|loop <nev> | seq stop"; return false; }
+    rest += loop ? 5 : 4;
+    while (*rest == ' ') rest++;
+    const size_t nl = strlen(rest);
+    if (nl == 0 || nl > 32) { err = "a szekvencia neve 1-32 karakter"; return false; }
+    out.cmd = Cmd::SEQ_RUN;
+    out.flag = loop ? 1 : 0;
+    memcpy(out.name, rest, nl + 1);
+    return true;
+  }
+
+  char *argv[14];
+  const int argc = split(p, argv, 14);
   const char *c = argv[0];
 
   if (eq(c, "ping")) { out.cmd = Cmd::PING; return true; }
@@ -92,6 +111,35 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
   if (eq(c, "reboot")) { out.cmd = Cmd::REBOOT; return true; }
   if (eq(c, "help")) { out.cmd = Cmd::HELP; return true; }
 
+  if (eq(c, "sync")) { out.cmd = Cmd::SYNC; return true; }
+  if (eq(c, "mode")) {
+    if (argc != 2 || (!eq(argv[1], "virtual") && !eq(argv[1], "physical"))) { err = "mode virtual|physical"; return false; }
+    out.cmd = Cmd::MODE;
+    out.flag = eq(argv[1], "virtual") ? 1 : 0;
+    return true;
+  }
+  if (eq(c, "home")) {
+    if (argc > 2 || (argc == 2 && (!toF(argv[1], out.speed) || out.speed <= 0 || out.speed > 360))) {
+      err = "home [fok/s]";
+      return false;
+    }
+    out.cmd = Cmd::HOME;
+    return true;
+  }
+  if (eq(c, "movej")) {
+    if (numAxes > MAX_JOINTS || (argc != static_cast<int>(numAxes) + 1 && argc != static_cast<int>(numAxes) + 2)) {
+      err = "movej <szog>*N [fok/s]";
+      return false;
+    }
+    for (size_t i = 0; i < numAxes; i++)
+      if (!toF(argv[1 + i], out.angles[i])) { err = "ervenytelen szog"; return false; }
+    if (argc == static_cast<int>(numAxes) + 2 && (!toF(argv[numAxes + 1], out.speed) || out.speed <= 0 || out.speed > 360)) {
+      err = "a sebesseg 0-360 fok/s";
+      return false;
+    }
+    out.cmd = Cmd::MOVEJ;
+    return true;
+  }
   if (eq(c, "arm")) {
     if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "arm 0|1"; return false; }
     out.cmd = Cmd::ARM;

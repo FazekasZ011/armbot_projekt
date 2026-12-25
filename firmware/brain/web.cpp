@@ -6,7 +6,9 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <string.h>
+#include <stdlib.h>
 #include "page.h"
+#include "settings.h"
 
 namespace {
 
@@ -99,6 +101,47 @@ esp_err_t otaHandler(httpd_req_t *req) {
   return ESP_OK;
 }
 
+const char *dataName(const char *uri) {
+  if (strcmp(uri, "/data/positions") == 0) return "positions";
+  if (strcmp(uri, "/data/sequences") == 0) return "sequences";
+  return nullptr;
+}
+
+esp_err_t dataGet(httpd_req_t *req) {
+  const char *name = dataName(req->uri);
+  if (!name) return httpd_resp_send_404(req);
+  char *buf = static_cast<char *>(malloc(DATA_MAX + 1));
+  if (!buf) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "memoria");
+  dataRead(name, buf, DATA_MAX + 1);
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  const esp_err_t r = httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
+  free(buf);
+  return r;
+}
+
+esp_err_t dataPost(httpd_req_t *req) {
+  const char *name = dataName(req->uri);
+  if (!name) return httpd_resp_send_404(req);
+  const size_t total = req->content_len;
+  if (total > DATA_MAX) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "tul nagy (max 8192 bajt)");
+  char *buf = static_cast<char *>(malloc(DATA_MAX + 1));
+  if (!buf) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "memoria");
+  size_t got = 0;
+  while (got < total) {
+    const int r = httpd_req_recv(req, buf + got, total - got);
+    if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
+    if (r <= 0) {
+      free(buf);
+      return ESP_FAIL;
+    }
+    got += static_cast<size_t>(r);
+  }
+  const bool ok = dataWrite(name, buf, total);
+  free(buf);
+  if (!ok) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "irasi hiba");
+  return httpd_resp_sendstr(req, "OK");
+}
+
 void startServer() {
   g_q = xQueueCreate(16, sizeof(Msg));
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
@@ -106,6 +149,8 @@ void startServer() {
   cfg.stack_size = 8192;
   cfg.core_id = 0;  // a WiFi magja; a vezérlőciklus az Arduino loop() magján fut
   cfg.lru_purge_enable = true;
+  cfg.uri_match_fn = httpd_uri_match_wildcard;
+  cfg.max_uri_handlers = 10;
   if (httpd_start(&g_srv, &cfg) != ESP_OK) {
     g_srv = nullptr;
     return;
@@ -122,6 +167,18 @@ void startServer() {
   ws.handler = wsHandler;
   ws.is_websocket = true;
   httpd_register_uri_handler(g_srv, &ws);
+
+  httpd_uri_t dget = {};
+  dget.uri = "/data/*";
+  dget.method = HTTP_GET;
+  dget.handler = dataGet;
+  httpd_register_uri_handler(g_srv, &dget);
+
+  httpd_uri_t dpost = {};
+  dpost.uri = "/data/*";
+  dpost.method = HTTP_POST;
+  dpost.handler = dataPost;
+  httpd_register_uri_handler(g_srv, &dpost);
 
   httpd_uri_t ota = {};
   ota.uri = "/update";

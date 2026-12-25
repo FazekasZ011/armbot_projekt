@@ -54,14 +54,16 @@ size_t jsonEscape(char *dst, size_t cap, const char *src) {
   return n;
 }
 
-size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, size_t clients,
-                       int learnId, float learnMin, float learnMax) {
+size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, bool virtualMode,
+                       size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount) {
   Out o{dst, cap, 0, true};
-  app(o, "{\"t\":\"st\",\"armed\":%d,\"cl\":%u,\"learn\":{\"id\":%d,\"min\":%.2f,\"max\":%.2f},\"axes\":[",
-      armed ? 1 : 0, static_cast<unsigned>(clients), learnId, learnMin, learnMax);
+  app(o, "{\"t\":\"st\",\"mode\":%d,\"armed\":%d,\"cl\":%u,\"seq\":{\"i\":%d,\"n\":%d},"
+         "\"learn\":{\"id\":%d,\"min\":%.2f,\"max\":%.2f},\"axes\":[",
+      virtualMode ? 1 : 0, armed ? 1 : 0, static_cast<unsigned>(clients), seqStep, seqCount, learnId, learnMin,
+      learnMax);
   for (size_t i = 0; i < n; i++)
-    app(o, "%s{\"id\":%u,\"on\":%d,\"en\":%d,\"s\":%u,\"d\":%.2f}", i ? "," : "", a[i].id, a[i].online ? 1 : 0,
-        a[i].enabled ? 1 : 0, a[i].status, a[i].deg);
+    app(o, "%s{\"id\":%u,\"on\":%d,\"en\":%d,\"s\":%u,\"d\":%.2f,\"v\":%.2f}", i ? "," : "", a[i].id,
+        a[i].online ? 1 : 0, a[i].enabled ? 1 : 0, a[i].status, a[i].deg, a[i].virt);
   app(o, "]}");
   return done(o);
 }

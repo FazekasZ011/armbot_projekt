@@ -6,6 +6,12 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 ## Parancsok
 | Parancs | Jelentés |
 |---|---|
+| `mode virtual\|physical` | Virtual (alap, indításkor): a kar nem mozog, az ESP szimulálja az ízületeket. Physical: valódi mozgás ARM után |
+| `sync` | virtuális szögek := fizikai szögek |
+| `home [fok/s]` | minden ízület a 0°-ra (szinkronizáltan) |
+| `movej <a1>..<aN> [fok/s]` | minden ízület a megadott szögre, egyszerre érkeznek meg |
+| `seq run\|loop <név>` | mentett szekvencia futtatása (egyszer / ismétlődően) |
+| `seq stop` | szekvencia leállítása |
 | `ping` | élek-jelzés (a weboldal 200 ms-onként küldi) |
 | `arm 0\|1` | mozgás engedélyezése / tiltása (tiltáskor lassú stop) |
 | `estop` | broadcast vészstop, ARM ki |
@@ -22,8 +28,8 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 | `reboot`, `help` | |
 
 ## Események (JSON, WebSocket)
-- `{"t":"st","armed":0|1,"cl":<kliensek>,"learn":{"id":..,"min":..,"max":..},"axes":[{"id","on","en","s","d"}]}`, 10 Hz.
-  `on` online, `en` enable, `s` MKS futási állapot (1 = áll), `d` ízületi szög fokban.
+- `{"t":"st","mode":0|1,"armed":0|1,"cl":<kliensek>,"seq":{"i":<lépés>,"n":<lépésszám>},"learn":{...},"axes":[{"id","on","en","s","d","v"}]}`, 10 Hz.
+  `mode` 1 = virtual, `on` online, `en` enable, `s` MKS futási állapot (1 = áll), `d` fizikai ízületi szög, `v` virtuális szög (fokban).
 - `{"t":"cfg","axes":[{"id","gear","inv","min","max","rpm","acc"}]}`
 - `{"t":"log","m":"..."}`, `{"t":"learned","id","min","max"}`, `{"t":"net","mode","ip","ssid"}`
 
@@ -32,3 +38,14 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 - A határokat és a sebességkorlátot a firmware kényszeríti, a weboldal nem.
 - Firmware-frissítés (`POST /update`) közben a motorok vészstopot kapnak.
 - Fizikai vészleállító kötelező.
+
+## Mentett pozíciók és szekvenciák
+A böngésző a `GET/POST /data/positions` és `/data/sequences` végponton tölti le és menti (legfeljebb 8192 bájt fájlonként,
+az ESP flashében, LittleFS). Az ESP a szekvenciát maga futtatja, ezért a futás nem függ a WiFi-kapcsolattól.
+A nevekben nem lehet `| ; : ,` és sortörés (a felület kicseréli).
+
+    positions:  nev|mappa|a1,a2,a3,a4,a5,a6          (soronként egy pozíció, fokban)
+    sequences:  nev|pozicio:fok/s:szunet_ms;...        (soronként egy szekvencia, legfeljebb 16 lépés)
+
+Szekvencia futás közben a lépések szinkronizáltan mozognak (minden ízület egyszerre ér célba). Physical módban ARM kell;
+ARM kikapcsolásra, vészstopra, kapcsolatvesztésre vagy módváltásra a szekvencia leáll.

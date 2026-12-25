@@ -58,6 +58,26 @@ int main() {
   assert(!parse("wifi |titkos1234", c, err));           // üres SSID
   assert(parse("wifi?", c, err) && c.cmd == Cmd::WIFI_GET);
 
+  // v0.4 parancsok
+  assert(parse("mode virtual", c, err) && c.cmd == Cmd::MODE && c.flag == 1);
+  assert(parse("MODE Physical", c, err) && c.flag == 0);
+  assert(!parse("mode auto", c, err));
+  assert(parse("sync", c, err) && c.cmd == Cmd::SYNC);
+  assert(parse("home", c, err) && c.cmd == Cmd::HOME && c.speed == 0);
+  assert(parse("home 30", c, err) && c.speed == 30.0f);
+  assert(!parse("home 0", c, err));
+  assert(parse("movej 1 2 3 4 5 -6", c, err) && c.cmd == Cmd::MOVEJ && c.angles[0] == 1 && c.angles[5] == -6 && c.speed == 0);
+  assert(parse("movej 1.5 2 3 4 5 6 45", c, err) && c.speed == 45.0f && c.angles[0] == 1.5f);
+  assert(!parse("movej 1 2 3", c, err));
+  assert(!parse("movej 1 2 3 4 5 x", c, err));
+  assert(!parse("movej 1 2 3 4 5 6 7 8", c, err));
+  assert(parse("seq run Pick and Place", c, err) && c.cmd == Cmd::SEQ_RUN && c.flag == 0 && !strcmp(c.name, "Pick and Place"));
+  assert(parse("seq loop Teszt", c, err) && c.flag == 1 && !strcmp(c.name, "Teszt"));
+  assert(parse("seq stop", c, err) && c.cmd == Cmd::SEQ_STOP);
+  assert(!parse("seq run", c, err));
+  assert(!parse("seq run ", c, err));
+  assert(!parse("seq", c, err));
+
   assert(!parse("", c, err));
   assert(!parse("   ", c, err));
   assert(!parse("repul", c, err));
