@@ -45,6 +45,10 @@ details>summary{cursor:pointer;font-size:16px;font-weight:600}
 #log{height:160px;overflow:auto;background:#0b0b0c;border:1px solid var(--line);border-radius:8px;padding:6px;font:12px ui-monospace,monospace;white-space:pre-wrap}
 .fab{position:fixed;right:16px;bottom:16px;width:74px;height:74px;border-radius:50%;background:#e5534f;border:6px solid #7a1f1d;color:#fff;font-weight:800;letter-spacing:1px;z-index:9}
 progress{width:100%}
+.tcp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tcp div{background:#0b0b0c;border:1px solid var(--line);border-radius:10px;padding:8px}
+.tcp b{display:block;font:600 17px ui-monospace,monospace}
+canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
 </style></head><body>
 <header>
 <h1>Armold</h1>
@@ -58,6 +62,9 @@ progress{width:100%}
 <div class="row"><button id="arm" hidden>ARM: ki</button><button id="home">Reset to Home</button><button id="sync">Sync to Physical</button></div>
 <div class="mut" id="modehint"></div>
 </section>
+<section class="card"><h2>Kar és TCP <span class="mut">(húzd a képet a forgatáshoz)</span></h2>
+<canvas id="cv" width="640" height="400"></canvas>
+<div class="tcp" id="tcp"></div></section>
 <section class="card"><h2>Joint angles <span class="mut" id="seqinfo"></span></h2>
 <div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span></div>
 <div id="rows"></div></section>
@@ -107,8 +114,44 @@ function connect(){
 }
 function handle(m){
   if(m.t==='st')onStatus(m);else if(m.t==='cfg')onCfg(m);else if(m.t==='log')log(m.m);
-  else if(m.t==='learned')onLearned(m);else if(m.t==='net')onNet(m);
+  else if(m.t==='learned')onLearned(m);else if(m.t==='net')onNet(m);else if(m.t==='kin'){kin=m;drawArm()}
 }
+/* ---- kinematika: a modellt a firmware küldi (kin üzenet), a TCP-t az állapotüzenet ---- */
+let kin=null,az=0.6,elv=0.35,dragCv=null;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+const mv=(R,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]);
+const mm=(A,B)=>[0,1,2].map(i=>[0,1,2].map(j=>A[i][0]*B[0][j]+A[i][1]*B[1][j]+A[i][2]*B[2][j]));
+const vadd=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+function rodr(w,q){const c=Math.cos(q),s=Math.sin(q),t=1-c,x=w[0],y=w[1],z=w[2];
+  return[[c+x*x*t,x*y*t-z*s,x*z*t+y*s],[y*x*t+z*s,c+y*y*t,y*z*t-x*s],[z*x*t-y*s,z*y*t+x*s,c+z*z*t]]}
+function fkPose(q){
+  if(!kin||q.length!==kin.ax.length)return null;
+  let R=I3,p=[0,0,0];const cum=[[R,p]];
+  kin.ax.forEach((a,k)=>{const Rk=rodr(a.w,q[k]*Math.PI/180),rp=mv(Rk,a.p);
+    p=vadd(mv(R,[a.p[0]-rp[0],a.p[1]-rp[1],a.p[2]-rp[2]]),p);R=mm(R,Rk);cum.push([R,p])});
+  const pts=kin.draw.map(d=>{const c=cum[d.k];return vadd(mv(c[0],d.p),c[1])});
+  const r0=[kin.r0.slice(0,3),kin.r0.slice(3,6),kin.r0.slice(6,9)],RT=mm(R,r0),pT=vadd(mv(R,kin.p0),p),D=180/Math.PI;
+  return{pts,tcp:[pT[0],pT[1],pT[2],Math.atan2(RT[2][1],RT[2][2])*D,-Math.asin(Math.max(-1,Math.min(1,RT[2][0])))*D,Math.atan2(RT[1][0],RT[0][0])*D]};
+}
+function proj(v,sc,cx,cy){const c=Math.cos(az),s=Math.sin(az),xr=v[0]*c-v[1]*s,yr=v[0]*s+v[1]*c;
+  return[cx+xr*sc,cy-(v[2]*Math.cos(elv)-yr*Math.sin(elv))*sc]}
+function drawArm(){
+  const cv=$('#cv'),g=cv.getContext&&cv.getContext('2d');if(!g)return;
+  const W=cv.width,H=cv.height,sc=H*0.78/700,cx=W/2,cy=H*0.92;g.clearRect(0,0,W,H);
+  g.strokeStyle='#2a2a2d';g.lineWidth=1;
+  for(let i=-4;i<=4;i++){const a=i*100;[[[a,-400,0],[a,400,0]],[[-400,a,0],[400,a,0]]].forEach(l=>{
+    const A=proj(l[0],sc,cx,cy),B=proj(l[1],sc,cx,cy);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()})}
+  const f=fkPose(ang);if(!f)return;
+  g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#ec6a2f';g.beginPath();
+  f.pts.forEach((p,i)=>{const P=proj(p,sc,cx,cy);if(i)g.lineTo(P[0],P[1]);else g.moveTo(P[0],P[1])});g.stroke();
+  g.fillStyle='#f2f2f3';f.pts.forEach(p=>{const P=proj(p,sc,cx,cy);g.beginPath();g.arc(P[0],P[1],5,0,7);g.fill()});
+}
+(function(){const box=$('#tcp');['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
+  d.innerHTML=`<span class="mut">${n} ${i<3?'(mm)':'(°)'}</span><b id="t${i}">-</b>`;box.appendChild(d)})})();
+function setTcp(t){t.forEach((v,i)=>{$('#t'+i).textContent=(v>=0?'+':'')+v.toFixed(1)})}
+$('#cv').onpointerdown=e=>{dragCv=[e.clientX,e.clientY]};
+window.addEventListener('pointerup',()=>{dragCv=null});
+$('#cv').onpointermove=e=>{if(!dragCv)return;az+=(e.clientX-dragCv[0])*0.01;elv=Math.max(0,Math.min(1.4,elv+(e.clientY-dragCv[1])*0.01));dragCv=[e.clientX,e.clientY];drawArm()};
 /* ---- mód ---- */
 function setMode(v){virt=v;$('#mvirt').classList.toggle('act',v);$('#mphys').classList.toggle('act',!v);
   $('#arm').hidden=v;$('#sync').hidden=!v;
@@ -188,6 +231,7 @@ function onStatus(m){
     c.learn.textContent=c.learning?'Tanítás vége':'Tanítás';
     if(c.learning)c.lr.textContent=`tanítás: min ${m.learn.min.toFixed(1)}° max ${m.learn.max.toFixed(1)}°`;
   });
+  if(m.tcp)setTcp(m.tcp);drawArm();
   $('#robot').textContent=`Robot: ${on}/${m.axes.length} online`;$('#robot').className='pill'+(on?' ok':' bad');
 }
 function onLearned(m){learned[m.id]=m;const c=cards[m.id-1];if(!c)return;c.apply.hidden=false;

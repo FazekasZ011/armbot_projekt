@@ -1,9 +1,10 @@
-// v0.4.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.5.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
 #include <cmd_parser.h>
 #include <json_out.h>
+#include <kinematics.h>
 #include <math.h>
 #include <sequence.h>
 #include <stdarg.h>
@@ -62,6 +63,11 @@ static void say(const char *fmt, ...) {
 static void sendConfig() {
   char b[900];
   if (buildConfigJson(b, sizeof b, cfgs, NUM_AXES)) webBroadcast(b);
+}
+
+static void sendKin() {
+  char b[700];
+  if (buildKinJson(b, sizeof b, kinModel())) webBroadcast(b);
 }
 
 static void sendNet() {
@@ -379,6 +385,7 @@ static void execute(const Command &c, bool fromWs) {
       break;
     case Cmd::CFG_GET:
       sendConfig();
+      sendKin();
       break;
     case Cmd::CFG_SET:
       cfgs[j] = c.cfg;
@@ -457,10 +464,16 @@ static void broadcastStatus() {
   AxisSnap snaps[NUM_AXES];
   for (size_t i = 0; i < NUM_AXES; i++)
     snaps[i] = AxisSnap{cfgs[i].id, S[i].online, S[i].en, S[i].st, S[i].deg, vdeg[i]};
-  char b[1000];
+  static_assert(NUM_AXES == KIN_JOINTS, "a kinematikai modell 6 izuletre keszult");
+  float q[NUM_AXES];
+  for (size_t i = 0; i < NUM_AXES; i++) q[i] = curAngle(i);
+  kin::Pose tp;
+  kin::forward(q, tp);
+  const float tcp[6] = {tp.x, tp.y, tp.z, tp.rx, tp.ry, tp.rz};
+  char b[1100];
   const int step = seqPhase == SeqPhase::IDLE ? 0 : seqIdx + 1;
   if (buildStatusJson(b, sizeof b, snaps, NUM_AXES, armed, virt, webClients(), learnJoint >= 0 ? learnJoint + 1 : 0,
-                      lMin, lMax, step, seqPhase == SeqPhase::IDLE ? 0 : seqN))
+                      lMin, lMax, step, seqPhase == SeqPhase::IDLE ? 0 : seqN, tcp))
     webBroadcast(b);
 }
 

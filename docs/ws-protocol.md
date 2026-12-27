@@ -30,6 +30,8 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 ## Események (JSON, WebSocket)
 - `{"t":"st","mode":0|1,"armed":0|1,"cl":<kliensek>,"seq":{"i":<lépés>,"n":<lépésszám>},"learn":{...},"axes":[{"id","on","en","s","d","v"}]}`, 10 Hz.
   `mode` 1 = virtual, `on` online, `en` enable, `s` MKS futási állapot (1 = áll), `d` fizikai ízületi szög, `v` virtuális szög (fokban).
+- Az állapotüzenet `tcp` mezője: `[x,y,z,rx,ry,rz]` mm és fok (az aktív mód szögeiből).
+- `{"t":"kin","ax":[...],"r0":[..9..],"p0":[..],"draw":[{"p":[..],"k":..}]}`: kinematikai modell (a `cfg?` válasza része), lásd `docs/kinematics.md`.
 - `{"t":"cfg","axes":[{"id","gear","inv","min","max","rpm","acc"}]}`
 - `{"t":"log","m":"..."}`, `{"t":"learned","id","min","max"}`, `{"t":"net","mode","ip","ssid"}`
 

@@ -1,5 +1,9 @@
 # Változások
 
+## v0.5.0 (hardveren még nem tesztelt)
+- Előre kinematika (`kinematics.*`), a Sweep Sync 15 mért pózán validálva (max 0,05 mm / 0,05 fok)
+- Állapotüzenet `tcp` mezővel, `kin` modellüzenet; a weboldalon TCP kijelzés (X, Y, Z, RX, RY, RZ) és drótvázas 3D nézet
+
 ## v0.4.0 (hardveren még nem tesztelt)
 - Virtual / Physical mód (indulás: Virtual), szinkronizált mozgás (`movej`, `home`, `sync`)
 - Ízületi csúszkák, mentett pozíciók (mappákkal) és szekvenciák; a szekvenciát az ESP futtatja (LittleFS)

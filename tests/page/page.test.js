@@ -4,8 +4,10 @@ const html=src.slice(src.indexOf('R"HTML(')+7,src.lastIndexOf(')HTML"'));
 const sent=[],calls=[],alerts=[];let sock;
 const store={positions:'Home|Alap|0.00,0.00,0.00,0.00,0.00,0.00\n',sequences:'Regi|Home:20:500\n'};
 class WS{constructor(u){sock=this;this.url=u;this.readyState=1;setTimeout(()=>this.onopen&&this.onopen(),0)}send(t){sent.push(t)}close(){}}
+const draws={lines:0,moves:0,arcs:0};
+const fakeCtx=new Proxy({},{get:(t,k)=>k==='lineTo'?()=>draws.lines++:k==='moveTo'?()=>draws.moves++:k==='arc'?()=>draws.arcs++:()=>{} ,set:()=>true});
 const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://armold.local/',pretendToBeVisual:true,
-  beforeParse(w){w.WebSocket=WS;w.confirm=()=>true;w.alert=m=>alerts.push(m);
+  beforeParse(w){w.HTMLCanvasElement.prototype.getContext=()=>fakeCtx;w.WebSocket=WS;w.confirm=()=>true;w.alert=m=>alerts.push(m);
     w.fetch=async(u,o)=>{const k=u.replace('/data/','');calls.push({u,o});
       if(o&&o.method==='POST'){store[k]=o.body;return{ok:true,text:async()=>'OK'}}
       return{ok:true,text:async()=>store[k]||''}}}});
@@ -14,7 +16,7 @@ const feed=o=>sock.onmessage({data:JSON.stringify(o)});
 const click=s=>d.querySelector(s).click();
 const tick=()=>new Promise(r=>setTimeout(r,10));
 const axes=(f)=>[1,2,3,4,5,6].map(i=>f(i));
-const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},axes:axes(fn),...extra});
+const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},tcp:[0,25.9,581.5,-90,0,0],axes:axes(fn),...extra});
 (async()=>{
   await tick();
   assert.strictEqual(sock.url,'ws://armold.local/ws');
@@ -31,12 +33,22 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   const r1=d.querySelectorAll('#rows .jr')[0];
   assert.strictEqual(r1.querySelector('input').min,'-90');assert.strictEqual(r1.querySelector('.nm').textContent,'BASE');
 
+  // kinematika: a firmware kin üzenete alapján a JS előre kinematikája a mért pózokat adja
+  const kinMsg=JSON.parse(fs.readFileSync(__dirname+'/../kin_expected.json','utf8'));
+  feed(kinMsg);
+  const M=[[[0,0,0,0,0,0],[0,25.9,581.5,-90,0,0]],[[45,0,0,0,0,0],[-18.3,18.3,581.5,-90,0,45]],[[0,45,0,0,0,0],[-327.4,25.9,445.9,-90,-45,0]],
+    [[0,0,0,0,45,0],[-67.8,-2.2,581.5,-90,0,45]],[[30,-20,40,10,-30,50],[281.9,177.8,404.3,166.1,66.8,-95.5]],[[-45,30,-60,70,20,-40],[-169.4,197.9,117.0,97.2,21.0,118.7]]];
+  M.forEach(([q,m])=>{const f=w.fkPose(q);assert(f,'fk');
+    for(let i=0;i<3;i++)assert(Math.abs(f.tcp[i]-m[i])<0.15,`pos ${q} ${i}: ${f.tcp[i]} vs ${m[i]}`);
+    for(let i=3;i<6;i++){const dd=((f.tcp[i]-m[i]+540)%360)-180;assert(Math.abs(dd)<0.1,`ang ${q} ${i}`)}
+    assert.strictEqual(f.pts.length,7)});
   // virtuális mód: v értékek látszanak, ARM rejtett, Sync látszik
   feed(st(1,0,i=>({id:i,on:i===1?1:0,en:1,s:1,d:9.99,v:i===1?12.5:0})));
   assert(d.querySelector('#mvirt').classList.contains('act'));
   assert(d.querySelector('#arm').hidden && !d.querySelector('#sync').hidden);
   assert.strictEqual(r1.querySelector('.val').textContent,'12.5°');
   assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 online');
+  assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#t'+i).textContent),['+0.0','+25.9','+581.5','-90.0','+0.0','+0.0']);
 
   // fizikai mód: d értékek, ARM látszik
   sent.length=0;click('#mphys');assert.strictEqual(sent.pop(),'mode physical');
@@ -118,5 +130,6 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   feed({t:'log',m:'teszt <b>x</b>'});assert(d.querySelector('#log').textContent.includes('teszt <b>x</b>'));
   assert.strictEqual(d.querySelector('#log').querySelectorAll('b').length,0);
   feed({t:'net',mode:'AP',ip:'192.168.4.1',ssid:'Armold-Robot'});assert(d.querySelector('#net').textContent.includes('192.168.4.1'));
+  assert(draws.arcs>=7&&draws.lines>=6,'a kar rajzolasa lefutott: '+JSON.stringify(draws));
   console.log('PAGE TEST OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

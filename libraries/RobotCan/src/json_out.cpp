@@ -55,12 +55,14 @@ size_t jsonEscape(char *dst, size_t cap, const char *src) {
 }
 
 size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, bool virtualMode,
-                       size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount) {
+                       size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount,
+                       const float *tcp) {
   Out o{dst, cap, 0, true};
   app(o, "{\"t\":\"st\",\"mode\":%d,\"armed\":%d,\"cl\":%u,\"seq\":{\"i\":%d,\"n\":%d},"
-         "\"learn\":{\"id\":%d,\"min\":%.2f,\"max\":%.2f},\"axes\":[",
+         "\"learn\":{\"id\":%d,\"min\":%.2f,\"max\":%.2f},"
+         "\"tcp\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f],\"axes\":[",
       virtualMode ? 1 : 0, armed ? 1 : 0, static_cast<unsigned>(clients), seqStep, seqCount, learnId, learnMin,
-      learnMax);
+      learnMax, tcp[0], tcp[1], tcp[2], tcp[3], tcp[4], tcp[5]);
   for (size_t i = 0; i < n; i++)
     app(o, "%s{\"id\":%u,\"on\":%d,\"en\":%d,\"s\":%u,\"d\":%.2f,\"v\":%.2f}", i ? "," : "", a[i].id,
         a[i].online ? 1 : 0, a[i].enabled ? 1 : 0, a[i].status, a[i].deg, a[i].virt);
@@ -99,5 +101,21 @@ size_t buildNetJson(char *dst, size_t cap, const char *mode, const char *ip, con
 size_t buildLearnedJson(char *dst, size_t cap, int id, float mn, float mx) {
   Out o{dst, cap, 0, true};
   app(o, "{\"t\":\"learned\",\"id\":%d,\"min\":%.2f,\"max\":%.2f}", id, mn, mx);
+  return done(o);
+}
+
+size_t buildKinJson(char *dst, size_t cap, const KinModel &m) {
+  Out o{dst, cap, 0, true};
+  app(o, "{\"t\":\"kin\",\"ax\":[");
+  for (size_t i = 0; i < KIN_JOINTS; i++)
+    app(o, "%s{\"w\":[%.0f,%.0f,%.0f],\"p\":[%.1f,%.1f,%.1f]}", i ? "," : "", m.axis[i].w[0], m.axis[i].w[1],
+        m.axis[i].w[2], m.axis[i].p[0], m.axis[i].p[1], m.axis[i].p[2]);
+  app(o, "],\"r0\":[");
+  for (int i = 0; i < 9; i++) app(o, "%s%.0f", i ? "," : "", m.r0[i]);
+  app(o, "],\"p0\":[%.1f,%.1f,%.1f],\"draw\":[", m.p0[0], m.p0[1], m.p0[2]);
+  for (size_t i = 0; i < KIN_DRAW_POINTS; i++)
+    app(o, "%s{\"p\":[%.1f,%.1f,%.1f],\"k\":%u}", i ? "," : "", m.draw[i].p[0], m.draw[i].p[1], m.draw[i].p[2],
+        m.draw[i].k);
+  app(o, "]}");
   return done(o);
 }

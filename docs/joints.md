@@ -11,9 +11,5 @@
 
 A min/max értékeket a `config.h`-ban jelenleg becslés tölti ki, az `L` paranccsal tanított érték írja felül.
 
-## Kinematikai méretek (mm, függőleges alaphelyzetben)
-- Talp -> J2 tengely magassága: ?
-- J2 -> J3: ?
-- J3 -> csukló közepe (J4-J5-J6 metszéspontja): ?
-- Csukló közepe -> TCP (gripper hegye): ?
-- J4, J5, J6 tengelye egy pontban metszi egymást (gömbcsukló)? ?
+## Kinematikai méretek
+A Sweep Sync mérései alapján elkészült, lásd `docs/kinematics.md` (tengelyek, TCP, validáció).

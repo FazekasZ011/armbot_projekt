@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "axis.h"
+#include "kinematics.h"
 
 struct AxisSnap {
   uint8_t id;
@@ -15,8 +16,10 @@ struct AxisSnap {
 // Mind a nullával tér vissza, ha nem fér a pufferbe; különben az írt karakterek száma.
 size_t jsonEscape(char *dst, size_t cap, const char *src);
 size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, bool virtualMode,
-                       size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount);
+                       size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount,
+                       const float *tcp /* x,y,z,rx,ry,rz */);
 size_t buildConfigJson(char *dst, size_t cap, const AxisConfig *c, size_t n);
 size_t buildLogJson(char *dst, size_t cap, const char *msg);
 size_t buildNetJson(char *dst, size_t cap, const char *mode, const char *ip, const char *ssid);
+size_t buildKinJson(char *dst, size_t cap, const KinModel &m);
 size_t buildLearnedJson(char *dst, size_t cap, int id, float mn, float mx);
