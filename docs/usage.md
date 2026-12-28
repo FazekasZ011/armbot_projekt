@@ -42,3 +42,6 @@ A "Kalibrációs varázsló" kártyát nyisd ki: végigvezet a fizikai módon, r
 
 ## Pozíciók és szekvenciák rendezése
 Pozíciók: Átnevez (a szekvenciákban is átíródik), ↑↓ sorrend a mappán belül, Mappa, Frissít. Szekvenciák: ↑↓, átnevezés a szerkesztőben, lépés ⧉ másolása.
+
+## Sima mozgás (S-görbe, v0.12)
+Az Ízületi szögek kártyán a "sima mozgás (S-görbe)" jelölőnégyzettel (vagy `smooth 1` paranccsal) a kar lágyabban indul és áll meg. Érvényes: Alaphelyzet, `movej`, mentett pozíciók, szekvencia, `movel`/`jogl`. Az egy ízületes csúszka és a `move`/`jog` nem érintett. Fizikai módban először Virtuálisban próbáld ki, majd kis sebességgel a karon. A gyorsulás és a jerk a `config.h`-ban állítható (`JOINT_ACC`, `JOINT_JERK`, `LIN_JERK`).

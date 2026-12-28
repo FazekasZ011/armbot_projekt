@@ -1,5 +1,12 @@
 # Változások
 
+## v0.12.0 – S-görbe (roadmap v0.8, 1. rész)
+- Új `SCurve` osztály: jerk-korlátos sebességprofil (a gyorsulás nem ugrik), PC-teszttel (`tests/test_scurve.cpp`).
+- `smooth 0|1` parancs és "sima mozgás (S-görbe)" jelölőnégyzet az Ízületi szögek kártyán (a böngésző megjegyzi és csatlakozáskor elküldi). Alapértelmezetten **ki**.
+- Bekapcsolva: az Alaphelyzet, a `movej`, a mentett pozíciók, a szekvencia lépései és a `movel`/`jogl` S-görbe szerint mozognak. Az ízületi mozgásokat a brain 40 Hz-en, köztes célpontokkal küldi (nem az MKS saját trapéz profiljával). Az egyes ízületek csúszkája és a `move`/`jog` változatlan.
+- Új beállítások a `config.h`-ban: `LIN_JERK`, `JOINT_ACC`, `JOINT_JERK`.
+- Nincs hardveres teszt: előbb Virtuális módban próbáld ki.
+
 ## v0.11.3
 - A kar kiemelő színe cián marad, csak a markoló ujjai neonsárgák.
 - A "Tengelyek" gombbal a TCP koordináta-jele (pont és X/Y/Z nyilak) ki-be kapcsolható; a beállítást a böngésző megjegyzi.

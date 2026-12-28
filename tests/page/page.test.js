@@ -276,5 +276,6 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   const c0=[0,0,605.75],cr=w.eval('(R,p,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]+p[i])')(x9[0],x9[1],c0);
   assert(Math.abs(cr[0])<1e-9&&Math.abs(cr[2]-605.75)<1e-9,'a fogaskerék középpontja áll');
   const ax0=d.querySelector('#v_ax');assert(ax0.className==='on');ax0.click();assert.strictEqual(ax0.className,'');ax0.click();assert.strictEqual(ax0.className,'on');
+  sent.length=0;const sm=d.querySelector('#smooth');sm.checked=true;sm.dispatchEvent(new w.Event('change'));assert.strictEqual(sent.pop(),'smooth 1');sm.checked=false;sm.dispatchEvent(new w.Event('change'));assert.strictEqual(sent.pop(),'smooth 0');
   console.log('PAGE TEST OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

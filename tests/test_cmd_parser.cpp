@@ -7,6 +7,7 @@
 static bool parse(const char *l, Command &c, const char *&err) { return parseCommand(l, 6, c, err); }
 
 int main() {
+  { Command c; const char *e = nullptr; assert(parseCommand("smooth 1", 6, c, e) && c.cmd == Cmd::SMOOTH && c.flag == 1); assert(parseCommand("smooth 0", 6, c, e) && c.flag == 0); assert(!parseCommand("smooth", 6, c, e)); assert(!parseCommand("smooth 2", 6, c, e)); }
   Command c;
   const char *err = "";
 

@@ -34,6 +34,13 @@ int main() {
   std::printf("max seb %.2f mm/s\n", maxV);
   assert(maxV < 50.5f);
 
+  // S-görbe (jerk-korlát): kicsit hosszabb, a végpont és a középpont ugyanaz
+    lp.begin(a, b, 50, 90, 200, 1600);
+  assert(lp.duration() > 2.25f && lp.duration() < 2.5f);
+  assert(dist(lp.at(lp.duration()), b) < 1e-4f && dist(lp.at(0), a) < 1e-4f);
+  assert(fabsf(lp.at(lp.duration() / 2).p[0] - a.p[0] - 50.0f) < 1e-2f);
+  assert(lp.at(0.02f).p[0] - a.p[0] < 0.05f);  // a trapéz 0,04 mm-t tenne meg: az S-görbe lágyabban indul
+
   // rövid mozgás: háromszög profil
   b = a;
   b.p[2] += 5;

@@ -1,7 +1,7 @@
 #include "linear_path.h"
 #include <math.h>
 
-void LinearPath::begin(const kin::Frame &a, const kin::Frame &b, float mmPerS, float degPerS, float accel) {
+void LinearPath::begin(const kin::Frame &a, const kin::Frame &b, float mmPerS, float degPerS, float accel, float jerk) {
   a_ = a;
   b_ = b;
   if (mmPerS < 1.0f) mmPerS = 1.0f;
@@ -23,6 +23,12 @@ void LinearPath::begin(const kin::Frame &a, const kin::Frame &b, float mmPerS, f
     total_ = 0;
     return;
   }
+  smooth_ = jerk > 0;
+  if (smooth_) {
+    sc_.begin(len_, v_, acc_, jerk);
+    total_ = sc_.duration();
+    return;
+  }
   ta_ = v_ / acc_;
   const float da = 0.5f * acc_ * ta_ * ta_;
   if (len_ < 2.0f * da) {  // háromszög profil: nem éri el a végsebességet
@@ -36,6 +42,10 @@ void LinearPath::begin(const kin::Frame &a, const kin::Frame &b, float mmPerS, f
 float LinearPath::progress(float t) const {
   if (total_ <= 0 || t >= total_) return 1.0f;
   if (t <= 0) return 0.0f;
+  if (smooth_) {
+    const float s = sc_.pos(t) / len_;
+    return s < 0 ? 0 : (s > 1 ? 1 : s);
+  }
   float d;
   const float vpk = acc_ * ta_;
   if (t < ta_) {

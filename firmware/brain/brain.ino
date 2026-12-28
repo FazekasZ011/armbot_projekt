@@ -1,4 +1,4 @@
-// v0.11.3 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.12.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
@@ -8,6 +8,7 @@
 #include <kinematics.h>
 #include <linear_path.h>
 #include <math.h>
+#include <scurve.h>
 #include <sequence.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -66,6 +67,13 @@ static uint32_t seqGripDeadline = 0;
 
 // Lineáris (derékszögű) mozgás: a TCP egyenes pályán halad, tick-enként IK adja az ízületi célokat.
 static bool linActive = false;
+// Sima (S-görbe) mozgás: a kar ízületi mozgásai a brainből folyamatos célpontokkal mennek, nem az MKS saját trapéz profiljával.
+static bool smoothOn = false;
+static bool jpActive = false;
+static float jpQ0[NUM_AXES], jpQ1[NUM_AXES], jpT = 0;
+static bool jpSkip[NUM_AXES];
+static uint32_t jpLast = 0;
+static SCurve jpS;
 static LinearPath lpath;
 static kin::Frame linGoal;
 static float linT = 0;  // pályaidő (s)
@@ -121,12 +129,14 @@ static void seqAbort(const char *why) {
 
 static void stopAllPhysical() {
   linActive = false;
+  jpActive = false;
   for (size_t i = 0; i < NUM_AXES; i++)
     if (S[i].online) axes[i]->stop();
 }
 
 static void stopAllVirtual() {
   linActive = false;
+  jpActive = false;
   for (size_t i = 0; i < NUM_AXES; i++) vtgt[i] = vdeg[i];
 }
 
@@ -205,6 +215,22 @@ static float moveAll(const float *tgt, float dps) {
     const float v = fminf(dps, maxDps(i));
     if (v > 0) T = fmaxf(T, d / v);
   }
+  if (smoothOn) {  // S-görbe: a brain tick-enként küldi a köztes célpontokat
+    float dmax = 0;
+    for (size_t i = 0; i < NUM_AXES; i++) {
+      jpSkip[i] = skip[i];
+      jpQ0[i] = curAngle(i);
+      jpQ1[i] = skip[i] ? jpQ0[i] : tgt[i];
+      dmax = fmaxf(dmax, fabsf(jpQ1[i] - jpQ0[i]));
+    }
+    if (dmax < 0.05f) return T;
+    jpS.begin(1.0f, 1.0f / T, JOINT_ACC / dmax, JOINT_JERK / dmax);
+    jpT = 0;
+    jpLast = millis();
+    linActive = false;
+    jpActive = true;
+    return jpS.duration() + 0.1f;
+  }
   for (size_t i = 0; i < NUM_AXES; i++) {
     if (skip[i]) continue;
     const float d = fabsf(tgt[i] - curAngle(i));
@@ -231,11 +257,13 @@ static void jointLimits(float *mn, float *mx) {
 
 // Lineáris mozgás leállítása (a motorok is megállnak).
 static void linHalt(const char *why) {
-  if (!linActive) return;
+  if (!linActive && !jpActive) return;
+  const bool wasLin = linActive;
   linActive = false;
+  jpActive = false;
   if (virt) stopAllVirtual();
   else stopAllPhysical();
-  say("Lineáris mozgás leállítva: %s", why);
+  say("%s mozgás leállítva: %s", wasLin ? "Lineáris" : "Sima", why);
 }
 
 static bool linReady() {
@@ -274,7 +302,7 @@ static bool linBegin(const kin::Frame &goal, float mms) {
   }
   jointLimits(mn, mx);
   LinearPath np;
-  np.begin(start, goal, mms, mms * LIN_DEG_PER_MM, LIN_ACCEL);
+  np.begin(start, goal, mms, mms * LIN_DEG_PER_MM, LIN_ACCEL, smoothOn ? LIN_JERK : 0.0f);
   if (np.duration() <= 0) {
     say("A TCP már a célban van.");
     return false;
@@ -367,6 +395,41 @@ static void linTick(uint32_t now) {
   if (lpath.done(linT)) {
     linActive = false;
     say("Lineáris mozgás kész.");
+  }
+}
+
+static void jpTick(uint32_t now) {
+  if (!jpActive || now - jpLast < LIN_TICK_MS) return;
+  if (!virt && !armed) {
+    linHalt("ARM kikapcsolva");
+    return;
+  }
+  float dt = (now - jpLast) / 1000.0f;
+  jpLast = now;
+  if (dt > 0.2f) dt = 0.2f;
+  if (!virt)
+    for (size_t i = 0; i < NUM_AXES; i++)
+      if (!jpSkip[i] && !S[i].online) {
+        linHalt("ízület nem elérhető");
+        return;
+      }
+  const float prevT = jpT;
+  jpT += dt;
+  const bool end = jpT >= jpS.duration();
+  const float f = jpS.pos(jpT), fp = jpS.pos(prevT);
+  for (size_t i = 0; i < NUM_AXES; i++) {
+    if (jpSkip[i]) continue;
+    const float d = jpQ1[i] - jpQ0[i];
+    if (fabsf(d) < 0.005f) continue;
+    const float q = jpQ0[i] + d * f, step = fabsf(d * (f - fp));
+    if (!moveJoint(i, q, step / dt * 1.2f + 0.5f)) {
+      linHalt("mozgás hiba");
+      return;
+    }
+  }
+  if (end) {
+    jpActive = false;
+    say("Sima mozgás kész.");
   }
 }
 
@@ -706,6 +769,10 @@ static void execute(const Command &c, bool fromWs) {
     case Cmd::GRIP:
       doGrip(c);
       break;
+    case Cmd::SMOOTH:
+      smoothOn = c.flag != 0;
+      say("Sima (S-görbe) mozgás: %s.", smoothOn ? "be" : "ki");
+      break;
     case Cmd::GRIPCFG: {
       if (physicalOnly("gripcfg")) break;
       if (!G.online) { say("A markoló nem elérhető."); break; }
@@ -768,6 +835,7 @@ static void execute(const Command &c, bool fromWs) {
     case Cmd::HELP:
       say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [fok/s] | sync | ping");
       say("move j fok [fok/s] | jog j fok [fok/s] | movej a1..aN [fok/s] | seq run|loop <név> | seq stop");
+      say("smooth 0|1 (sima S-görbe mozgás)");
       say("movel x y z rx ry rz [mm/s] | jogl x|y|z|rx|ry|rz mm|fok [mm/s]");
       say("grip <0-100|open|close> [%/s] [mA] | grip stop | grip release | gripcfg <µs nyitott> <µs zárt>");
       say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j áttétel inv min max rpm acc | wifi ssid|jelszó | wifi? | reboot");
@@ -893,6 +961,7 @@ void loop() {
   simStep(now);
   seqTick(now);
   linTick(now);
+  jpTick(now);
 
   if (!webOtaActive() && now - lastPoll >= STATUS_PERIOD_MS) {
     lastPoll = now;

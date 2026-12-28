@@ -116,7 +116,7 @@ input.w,select.w{width:100%}
 <div class="mut">Fizikai módban, ARM nélkül is. Óvatosan, kis lépésekkel keresd meg a mechanikus végállást: a servo ne feszüljön az ütközőnek.</div></details>
 <div class="mut">Zárás közben, ha az áram a korlát fölé megy és ott marad, a markoló megáll és tartja a tárgyat. Zárás/nyitás Fizikai módban ARM-hoz kötött (mozgásengedély).</div></section>
 <section class="card"><h2>Ízületi szögek <span class="mut" id="seqinfo"></span></h2>
-<div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span></div>
+<div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span><label class="mut" title="Jerk-korlátos (S-görbe) mozgás: simább indulás és megállás az Alaphelyzet, a mentett pozíciók, a szekvenciák és a derékszögű mozgás esetén."><input type="checkbox" id="smooth"> sima mozgás (S-görbe)</label></div>
 <div id="rows"></div></section>
 <section class="card"><h2>Mentett pozíciók</h2>
 <div class="row"><input id="pname" class="w" placeholder="Név" maxlength="23"><input id="pfolder" class="w" placeholder="Mappa (nem kötelező)" list="folders" maxlength="23"><datalist id="folders"></datalist><label class="mut"><input type="checkbox" id="pgrip"> markoló állapota is</label><button id="psave" class="pri">Pozíció mentése</button></div>
@@ -162,7 +162,7 @@ function log(m){const l=$('#log');l.textContent+=m+'\n';if(l.textContent.length>
 function setConn(ok){const c=$('#conn');c.textContent=ok?'kapcsolódva':'nincs kapcsolat';c.className='pill '+(ok?'ok':'bad')}
 function connect(){
   ws=new WebSocket('ws://'+location.host+'/ws');
-  ws.onopen=()=>{setConn(true);send('cfg?');send('wifi?');loadData()};
+  ws.onopen=()=>{setConn(true);send('smooth '+($('#smooth').checked?1:0));send('cfg?');send('wifi?');loadData()};
   ws.onclose=()=>{setConn(false);setTimeout(connect,1000)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}handle(m)};
 }
@@ -172,6 +172,7 @@ function handle(m){
 }
 /* ---- kinematika: a modellt a firmware küldi (kin üzenet), a TCP-t az állapotüzenet ---- */
 let showAx=true;try{showAx=localStorage.getItem('ax')!=='0'}catch(e){}
+let smoothSaved=false;try{smoothSaved=localStorage.getItem('smooth')==='1'}catch(e){}
 let kin=null,az=0.7,elv=0.35,zoom=1.3,dragCv=null;
 const I3=[[1,0,0],[0,1,0],[0,0,1]];
 const mv=(R,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]);
@@ -690,4 +691,6 @@ setMode(true);
 setInterval(()=>send('ping'),200);
 connect();
 fit();loadMesh(false);
+$('#smooth').checked=smoothSaved;
+$('#smooth').onchange=()=>{const v=$('#smooth').checked;try{localStorage.setItem('smooth',v?'1':'0')}catch(e){}send('smooth '+(v?1:0))};
 </script></body></html>)HTML";

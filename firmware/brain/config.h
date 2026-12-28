@@ -20,6 +20,9 @@ constexpr uint32_t STATUS_PERIOD_MS = 100;  // állapot lekérdezés és küldé
 constexpr float LIN_DEFAULT_MMS = 50.0f;    // alap TCP-sebesség (mm/s)
 constexpr float LIN_DEG_PER_MM = 0.6f;      // forgási sebesség = TCP-sebesség * ennyi (fok/s per mm/s)
 constexpr float LIN_ACCEL = 200.0f;         // TCP-gyorsulás (mm/s^2)
+constexpr float LIN_JERK = 1600.0f;         // TCP-jerk S-görbe módban (mm/s^3)
+constexpr float JOINT_ACC = 150.0f;         // ízületi gyorsulás S-görbe módban (fok/s^2, a legnagyobb úton lévő ízületre)
+constexpr float JOINT_JERK = 1200.0f;       // ízületi jerk S-görbe módban (fok/s^3)
 constexpr uint32_t LIN_TICK_MS = 25;        // a pálya mintavételezése (40 Hz)
 constexpr float LIN_MAX_JOINT_DPS = 60.0f;  // az ízületi sebesség felső korlátja lineáris mozgásnál (fok/s)
 constexpr float LIN_MAX_JUMP_DEG = 15.0f;   // ennél nagyobb ízületi ugrás két mintavétel között = szingularitás, megáll

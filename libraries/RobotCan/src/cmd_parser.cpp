@@ -192,6 +192,11 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
     out.cmd = Cmd::GRIPCFG;
     return true;
   }
+  if (eq(c, "smooth")) {
+    if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "smooth 0|1"; return false; }
+    out.cmd = Cmd::SMOOTH;
+    return true;
+  }
   if (eq(c, "arm")) {
     if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "arm 0|1"; return false; }
     out.cmd = Cmd::ARM;
