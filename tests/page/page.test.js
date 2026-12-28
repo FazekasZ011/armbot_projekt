@@ -1,13 +1,13 @@
 const {JSDOM}=require('jsdom');const fs=require('fs');const assert=require('assert');
 const src=fs.readFileSync(__dirname+'/../../firmware/brain/page.h','utf8');
 const html=src.slice(src.indexOf('R"HTML(')+7,src.lastIndexOf(')HTML"'));
-const sent=[],calls=[],alerts=[];let sock;
+const sent=[],calls=[],alerts=[],prompts=[];let sock;
 const store={positions:'Home|Alap|0.00,0.00,0.00,0.00,0.00,0.00\n',sequences:'Regi|Home:20:500\n'};
 class WS{constructor(u){sock=this;this.url=u;this.readyState=1;setTimeout(()=>this.onopen&&this.onopen(),0)}send(t){sent.push(t)}close(){}}
 const draws={lines:0,moves:0,arcs:0};
 const fakeCtx=new Proxy({},{get:(t,k)=>k==='lineTo'?()=>draws.lines++:k==='moveTo'?()=>draws.moves++:k==='arc'?()=>draws.arcs++:()=>{} ,set:()=>true});
 const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://armold.local/',pretendToBeVisual:true,
-  beforeParse(w){w.HTMLCanvasElement.prototype.getContext=()=>fakeCtx;w.WebSocket=WS;w.confirm=()=>true;w.alert=m=>alerts.push(m);
+  beforeParse(w){w.HTMLCanvasElement.prototype.getContext=()=>fakeCtx;w.WebSocket=WS;w.confirm=()=>true;w.prompt=m=>prompts.shift();w.alert=m=>alerts.push(m);
     w.fetch=async(u,o)=>{const k=u.replace('/data/','');calls.push({u,o});
       if(o&&o.method==='POST'){store[k]=o.body;return{ok:true,text:async()=>'OK'}}
       return{ok:true,text:async()=>store[k]||''}}}});
@@ -32,7 +32,7 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   assert.strictEqual(d.querySelectorAll('#rows .jr').length,6);
   assert.strictEqual(d.querySelectorAll('#joints .sub').length,6);
   const r1=d.querySelectorAll('#rows .jr')[0];
-  assert.strictEqual(r1.querySelector('input').min,'-90');assert.strictEqual(r1.querySelector('.nm').textContent,'BASE');
+  assert.strictEqual(r1.querySelector('input').min,'-90');assert.strictEqual(r1.querySelector('.nm').textContent,'Talp');
 
   // kinematika: a firmware kin üzenete alapján a JS előre kinematikája a mért pózokat adja
   const kinMsg=JSON.parse(fs.readFileSync(__dirname+'/../kin_expected.json','utf8'));
@@ -48,7 +48,7 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   assert(d.querySelector('#mvirt').classList.contains('act'));
   assert(d.querySelector('#arm').hidden && !d.querySelector('#sync').hidden&&d.querySelector('#ref').hidden&&d.querySelector('#refchip').hidden);
   assert.strictEqual(r1.querySelector('.val').textContent,'12.5°');
-  assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 online');
+  assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 elérhető');
   assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#t'+i).textContent),['+0.0','+24.7','+605.0','-90.0','+0.0','+0.0']);
 
   // markoló
@@ -61,9 +61,15 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   click('#grstop');assert.strictEqual(sent.pop(),'grip stop');click('#grrel');assert.strictEqual(sent.pop(),'grip release');
   d.querySelector('#grus0').value='1950';d.querySelector('#grus1').value='1050';click('#grcfg');assert.strictEqual(sent.pop(),'gripcfg 1950 1050');
   feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:0,p:0,t:0,ma:0,f:8}});
-  assert.strictEqual(d.querySelector('#grst').textContent,'offline');
+  assert.strictEqual(d.querySelector('#grst').textContent,'nem elérhető');
   feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:1,p:50,t:50,ma:20,f:4}});
   assert(d.querySelector('#grst').className.includes('bad')&&d.querySelector('#grst').textContent.includes('TÚLÁRAM'));
+  feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:1,sim:1,p:70,t:70,ma:0,f:0}});
+  assert.strictEqual(d.querySelector('#grchip').textContent,'Markoló: elérhető');assert(d.querySelector('#grchip').className.includes('ok'));
+  assert(d.querySelector('#grst').textContent.includes('szimuláció')&&d.querySelector('#grst').textContent.includes('70%'));
+  feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:0,sim:1,p:70,t:70,ma:0,f:0}});
+  assert.strictEqual(d.querySelector('#grchip').textContent,'Markoló: nem elérhető');assert(d.querySelector('#grchip').className.includes('bad'));
+  assert(d.querySelector('#grst').textContent.includes('a valódi nem elérhető'));
   // fizikai mód: d értékek, ARM látszik
   sent.length=0;click('#mphys');assert.strictEqual(sent.pop(),'mode physical');
   feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:i===1?9.99:0,v:50})));
@@ -71,17 +77,17 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   assert(!d.querySelector('#arm').hidden && d.querySelector('#sync').hidden);
   assert.strictEqual(r1.querySelector('.val').textContent,'10.0°');
   assert(!d.querySelector('#ref').hidden&&!d.querySelector('#refchip').hidden);
-  assert.strictEqual(d.querySelector('#refchip').textContent,'Ref: 6/6');
+  assert.strictEqual(d.querySelector('#refchip').textContent,'Referencia: 6/6');
   click('#ref');assert.strictEqual(sent.pop(),'ref');
   feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0,rf:i<=2?1:0})));
-  assert.strictEqual(d.querySelector('#refchip').textContent,'Ref: 2/6');
+  assert.strictEqual(d.querySelector('#refchip').textContent,'Referencia: 2/6');
   assert(d.querySelector('#refchip').classList.contains('bad'));
   assert(d.querySelectorAll('#joints .sub')[2].querySelector('.st').textContent.includes('nincs ref'));
   assert(!d.querySelectorAll('#joints .sub')[0].querySelector('.st').textContent.includes('nincs ref'));
   feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:9.99,v:50})));
   click('#arm');assert.strictEqual(sent.pop(),'arm 1');
   feed(st(0,1,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));
-  assert.strictEqual(d.querySelector('#arm').textContent,'ARM: be');
+  assert.strictEqual(d.querySelector('#arm').textContent,'Mozgásengedély (ARM): be');
   click('#mvirt');assert.strictEqual(sent.pop(),'mode virtual');
 
   // csúszka: húzás közben nem írja felül az állapot, elengedéskor move megy
@@ -199,5 +205,66 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   ['#v_front','#v_side','#v_top','#v_iso','#v_zin','#v_zout'].forEach(click);
   d.querySelector('#cv').dispatchEvent(new w.WheelEvent('wheel',{deltaY:-100,cancelable:true}));
   assert(draws.moves>before+7*300,'minden nezetvaltas ujrarajzol');
+
+  // ---- v0.9: határcímkék, átnevezés, sorrend ----
+  const jr0=d.querySelectorAll('#rows .jr')[0];
+  assert.strictEqual(jr0.querySelector('.l0').textContent,'-90°');assert.strictEqual(jr0.querySelector('.l1').textContent,'90°');
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:i===1?88:0})));assert(d.querySelector('#rows .jr .val').className.includes('near'),'közel a határhoz');
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:i===1?90:0})));assert(d.querySelector('#rows .jr .val').className.includes('lim2'),'a határon');
+  feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));
+  const names=()=>[...d.querySelectorAll('#plist .prow .pn')].map(x=>x.textContent);
+  const prow=n=>[...d.querySelectorAll('#plist .prow')].find(r=>r.querySelector('.pn').textContent===n);
+  const lastPost=u=>[...calls].reverse().find(c=>c.o&&c.o.method==='POST'&&c.u===u).o.body;
+  assert.deepStrictEqual(names().sort(),['Fel veszem','Fog','Home']);
+  prow('Fog').querySelector('.up').click();await tick();
+  assert(lastPost('/data/positions').indexOf('Fog|')<lastPost('/data/positions').indexOf('Fel veszem|'),'a Fog a Fel veszem elé került');
+  prow('Home').querySelector('.up').click();   // egyedül van a mappájában: nem mozog
+  prow('Fog').querySelector('.dn').click();await tick();
+  assert(lastPost('/data/positions').indexOf('Fel veszem|')<lastPost('/data/positions').indexOf('Fog|'),'vissza a sorrend');
+  prompts.push('Home');prow('Fel veszem').querySelector('.rn').click();assert(alerts.pop().includes('Már van'),'ütköző név');
+  prompts.push('Felvétel');prow('Fel veszem').querySelector('.rn').click();await tick();
+  assert(lastPost('/data/positions').includes('Felvétel|Munka|'));
+  assert(lastPost('/data/sequences').includes('Felvétel:20:1200'),'a szekvencia a régi névre hivatkozott: átírva');
+  prompts.push('Raktár');prow('Home').querySelector('.fo').click();await tick();
+  assert(lastPost('/data/positions').includes('Home|Raktár|'));
+  // szekvencia: lépések sorrendje, másolása, átnevezése
+  [...d.querySelectorAll('#slist .prow')].find(r=>r.textContent.includes('Korbe')).querySelectorAll('button')[4].click();
+  assert.strictEqual(d.querySelectorAll('#ssteps select').length,2);
+  d.querySelector('#ssteps .std').click();
+  assert.strictEqual(d.querySelectorAll('#ssteps select')[0].value,'Felvétel');
+  d.querySelector('#ssteps .stc').click();assert.strictEqual(d.querySelectorAll('#ssteps select').length,3);
+  d.querySelector('#sname').value='Kör';d.querySelector('#sname').dispatchEvent(new w.Event('input'));
+  click('#ssave');await tick();
+  const sb=lastPost('/data/sequences');
+  assert(sb.includes('Kör|Felvétel:20:1200;Felvétel:20:1200;Home:25:500')&&!sb.includes('Korbe'),sb);
+  assert.strictEqual(d.querySelectorAll('#slist .prow').length,2,'átnevezéskor nem másolódik');
+
+  // ---- kalibrációs varázsló ----
+  const wz=d.querySelector('#wiz');wz.open=true;wz.dispatchEvent(new w.Event('toggle'));
+  const wb=t=>[...d.querySelectorAll('#wizbtn button')].find(b=>b.textContent===t);
+  const wc=t=>{const b=wb(t);assert(b&&!b.disabled,'varázsló gomb: '+t);b.click()};
+  wc('Indítás');assert(d.querySelector('#wiztext').textContent.includes('Virtuális'));
+  assert(wb('Tovább').disabled,'virtuális módban nem lehet továbbmenni');
+  sent.length=0;wc('Fizikai mód');assert.strictEqual(sent.pop(),'mode physical');
+  feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));
+  wc('Tovább');assert(d.querySelector('#wiztext').textContent.includes('6/6'));
+  wc('Tovább');wc('Tovább');                           // elérhetőség, referencia (mind rf:1)
+  assert(wb('Tovább').disabled);sent.length=0;wc('Mozgásengedély bekapcsolása');assert.strictEqual(sent.pop(),'arm 1');
+  feed(st(0,1,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));wc('Tovább');
+  assert(d.querySelector('#wizstep').textContent.includes('J1'));
+  sent.length=0;wc('+5° mozgatás');assert.strictEqual(sent.pop(),'jog 1 5 10');
+  wc('Fordított');assert.strictEqual(sent.pop(),'jog 1 -5 10');
+  await new Promise(r=>setTimeout(r,2700));
+  assert(sent.includes('cfg 1 26 1 -90 90 130 50'),'az irány megfordítva: '+sent.join(' | '));
+  wc('Jó irány');assert(d.querySelector('#wizstep').textContent.includes('J2'));
+  for(let i=0;i<5;i++)wc('Kihagy');                    // J2..J6 irány kihagyva
+  assert(d.querySelector('#wizstep').textContent.includes('Határtanítás'));
+  sent.length=0;wc('Tanítás indítása');assert.deepStrictEqual(sent.slice(-2),['en 1 0','learn 1 1']);
+  wc('Kész');assert.strictEqual(sent.pop(),'learn 1 0');
+  assert(wb('Alkalmaz és tovább').disabled);
+  feed({t:'learned',id:1,min:-80,max:85});
+  sent.length=0;wc('Alkalmaz és tovább');
+  assert.deepStrictEqual(sent,['cfg 1 26 0 -77 82 130 50','en 1 1']);
+  assert(d.querySelector('#wizstep').textContent.includes('J2'));
   console.log('PAGE TEST OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

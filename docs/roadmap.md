@@ -19,7 +19,7 @@ Minden mérföldkő végén: tesztek zöldek, `CHANGELOG.md` bejegyzés, commit 
 |---|---|---|
 | v0.7 | **Hardveres igazolás**: mind a 6 ízület irány, határ, referencia; a TCP kijelzés egyezik a fizikai karral; `jogl` / `movel` kis lépéssel | `docs/commissioning.md` összes pontja kipróbálva, `docs/joints.md` kitöltve |
 | v0.8 | **Mozgásminőség**: folytonos jog (billentyű nyomva tartva), sima átmenet szekvencia-lépések között, indulási/leállási rámpa, `LIN_*` hangolás | rángatásmentes mozgás a teljes munkatérben |
-| v0.9 | **Weboldal csiszolás**: ízületi határok a csúszkákon, pozíció/lépés átnevezés és sorrend, mobil elrendezés, kalibrációs varázsló | a napi használat egy oldalról, parancssor nélkül |
+| v0.9 ✅ (v0.11.0 firmware) | **Weboldal csiszolás**: ízületi határok a csúszkákon, pozíció/lépés átnevezés és sorrend, mobil elrendezés, kalibrációs varázsló | a napi használat egy oldalról, parancssor nélkül |
 | v0.10.1 | Gripper a pozíciókban és szekvenciákban (nyitás mentése, lépés közbeni mozgatás) | 🟡 |
 | v0.10.2 | A markoló animálása a 3D modellen (ujjak külön hálóként) | a modell követi a markoló állapotát |
 | v1.0 | **Stabil kiadás**: hibakezelés (bus-off, kábelszakadás), dokumentáció, `main` = hardveren igazolt | 1 órás próbaüzem hiba nélkül |

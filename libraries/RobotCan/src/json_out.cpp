@@ -64,7 +64,7 @@ size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool 
       virtualMode ? 1 : 0, armed ? 1 : 0, static_cast<unsigned>(clients), seqStep, seqCount, learnId, learnMin,
       learnMax, tcp[0], tcp[1], tcp[2], tcp[3], tcp[4], tcp[5]);
   if (grip)
-    app(o, "\"gr\":{\"on\":%d,\"p\":%u,\"t\":%u,\"ma\":%u,\"f\":%u},", grip->online ? 1 : 0, grip->pos, grip->target,
+    app(o, "\"gr\":{\"on\":%d,\"sim\":%d,\"p\":%u,\"t\":%u,\"ma\":%u,\"f\":%u},", grip->online ? 1 : 0, grip->sim ? 1 : 0, grip->pos, grip->target,
         grip->mA, grip->flags);
   app(o, "\"axes\":[");
   for (size_t i = 0; i < n; i++)

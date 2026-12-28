@@ -1,6 +1,16 @@
 # Változások
 
+## v0.11.0 – Web polish (roadmap v0.9)
+- Az egész weboldal és az összes firmware-üzenet (log, hibák) magyar, ékezetesen (a parancsszavak angolok maradtak).
+- Csúszkák: ízületi határok felirata, a határhoz közel (≤3°) sárga, a határon piros érték; ízületnevek (Talp, Váll, ...).
+- Pozíciók: átnevezés (a szekvenciák lépései is átíródnak), sorrend ↑↓ mappán belül, mappa váltás, "Frissít" az aktuális pózra.
+- Szekvenciák: sorrend, átnevezés, lépés másolása/mozgatása.
+- Mobil elrendezés: nagyobb érintőfelületek, 2 ujjas nagyítás, függőleges húzás görget.
+- Kalibrációs varázsló (8 lépés): fizikai mód, elérhetőség, referencia, ARM, irányellenőrzés ízületenként (fordítás), határtanítás.
+- Nincs hardveres teszt: csak PC-teszt, oldalteszt és fordítás futott.
+
 ## v0.10.1 (hardveren még nem tesztelt)
+- A gripper a CAN-buszon minden módban lekérdezett: a fejlécben új "Gripper: online/offline" jelzés a valódi állapotot mutatja Virtual módban is (a Markoló kártyán a pozíció szimulált, ezt kiírja)
 - Pozíciók a markoló állapotát is tárolhatják (`nev|mappa|a1..a6,g`, nem kötelező; a régi adatok változatlanok); "markoló állapota is" jelölőnégyzet mentéskor, a Go gomb a markolót is mozgatja
 - Szekvencia: a lépés pozíciójának elérésekor a markoló is mozdul, a következő lépés megvárja (max. 6 s); offline markolónál a szekvencia leáll
 - Gripper firmware: induláskor I2C-scan, az INA219 címének automatikus felismerése (0x40-0x4F), hibánál lassú újrapróbálás (nincs hibaüzenet-áradat)

@@ -1,4 +1,4 @@
-// v0.10.1 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.11.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
@@ -74,11 +74,19 @@ static uint32_t linLast = 0;
 
 static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void say(const char *fmt, ...) {
-  char m[160];
+  char m[200];
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(m, sizeof m, fmt, ap);
   va_end(ap);
+  {  // a levágott üzenet ne végződjön félbevágott UTF-8 karakterrel (a böngésző elutasítaná a keretet)
+    size_t l = strlen(m);
+    if (l >= sizeof m - 1) {
+      while (l > 0 && (static_cast<unsigned char>(m[l - 1]) & 0xC0) == 0x80) l--;
+      if (l > 0 && static_cast<unsigned char>(m[l - 1]) >= 0xC0) l--;
+      m[l] = 0;
+    }
+  }
   Serial.println(m);
   char j[300];
   if (buildLogJson(j, sizeof j, m)) webBroadcast(j);
@@ -107,7 +115,7 @@ static void seqAbort(const char *why) {
     seqPhase = SeqPhase::IDLE;
     seqGripWait = false;
     seqN = seqIdx = 0;
-    say("Szekvencia leallitva: %s", why);
+    say("Szekvencia leállítva: %s", why);
   }
 }
 
@@ -132,7 +140,7 @@ static void estopAll() {
 // Egy ízület mozgatása az aktív módban. dps: ízületi fok/s.
 static bool moveJoint(size_t j, float target, float dps) {
   if (!(target >= cfgs[j].minDeg && target <= cfgs[j].maxDeg)) {
-    say("J%u: a cel (%.1f fok) a hataron kivul van (%.1f ... %.1f).", static_cast<unsigned>(j + 1), target,
+    say("J%u: a cél (%.1f°) a határon kívül van (%.1f ... %.1f).", static_cast<unsigned>(j + 1), target,
         cfgs[j].minDeg, cfgs[j].maxDeg);
     return false;
   }
@@ -144,15 +152,15 @@ static bool moveJoint(size_t j, float target, float dps) {
     return true;
   }
   if (!armed) {
-    say("Nincs engedelyezve a mozgas (ARM).");
+    say("A mozgás nincs engedélyezve (ARM).");
     return false;
   }
   if (!S[j].online) {
-    say("J%u offline.", static_cast<unsigned>(j + 1));
+    say("J%u nem elérhető.", static_cast<unsigned>(j + 1));
     return false;
   }
   if (!refd[j]) {
-    say("J%u nincs referenciazva: elobb Referencia felvetel (ref).", static_cast<unsigned>(j + 1));
+    say("J%u nincs referenciázva: előbb Referencia felvétel (ref).", static_cast<unsigned>(j + 1));
     return false;
   }
   float rpm = axes[j]->rpmForDegPerSec(dps);
@@ -161,7 +169,7 @@ static bool moveJoint(size_t j, float target, float dps) {
   uint8_t st = 0;
   const AxisResult r = axes[j]->moveToDeg(target, static_cast<uint16_t>(rpm + 0.5f), st);
   if (r != AxisResult::OK) {
-    say("J%u mozgas hiba: %s (cel %.1f fok)", static_cast<unsigned>(j + 1), toString(r), target);
+    say("J%u mozgáshiba: %s (cél %.1f°)", static_cast<unsigned>(j + 1), toString(r), target);
     return false;
   }
   return true;
@@ -170,23 +178,23 @@ static bool moveJoint(size_t j, float target, float dps) {
 // Szinkronizált mozgás: minden ízület egyszerre ér célba. Visszatér az időtartammal (s), vagy -1 hibánál.
 static float moveAll(const float *tgt, float dps) {
   if (!virt && !armed) {
-    say("Nincs engedelyezve a mozgas (ARM).");
+    say("A mozgás nincs engedélyezve (ARM).");
     return -1;
   }
   if (dps <= 0) dps = DEFAULT_DPS;
   bool skip[NUM_AXES];
   for (size_t i = 0; i < NUM_AXES; i++) {
     if (!(tgt[i] >= cfgs[i].minDeg && tgt[i] <= cfgs[i].maxDeg)) {
-      say("J%u: a cel (%.1f fok) a hataron kivul van.", static_cast<unsigned>(i + 1), tgt[i]);
+      say("J%u: a cél (%.1f°) a határon kívül van.", static_cast<unsigned>(i + 1), tgt[i]);
       return -1;
     }
     skip[i] = !virt && !S[i].online;
-    if (skip[i]) say("J%u offline, kihagyva.", static_cast<unsigned>(i + 1));
+    if (skip[i]) say("J%u nem elérhető, kihagyva.", static_cast<unsigned>(i + 1));
   }
   if (!virt) {
     for (size_t i = 0; i < NUM_AXES; i++)
       if (!skip[i] && !refd[i]) {
-        say("J%u nincs referenciazva: elobb Referencia felvetel (ref).", static_cast<unsigned>(i + 1));
+        say("J%u nincs referenciázva: előbb Referencia felvétel (ref).", static_cast<unsigned>(i + 1));
         return -1;
       }
   }
@@ -227,22 +235,22 @@ static void linHalt(const char *why) {
   linActive = false;
   if (virt) stopAllVirtual();
   else stopAllPhysical();
-  say("Linearis mozgas leallitva: %s", why);
+  say("Lineáris mozgás leállítva: %s", why);
 }
 
 static bool linReady() {
   if (!virt && !armed) {
-    say("Nincs engedelyezve a mozgas (ARM).");
+    say("A mozgás nincs engedélyezve (ARM).");
     return false;
   }
   if (!virt) {
     for (size_t i = 0; i < NUM_AXES; i++) {
       if (!S[i].online) {
-        say("Linearis mozgashoz mind a 6 izuletnek online-nak kell lennie (J%u offline).", static_cast<unsigned>(i + 1));
+        say("Lineáris mozgáshoz mind a 6 ízületnek elérhetőnek kell lennie (J%u nem elérhető).", static_cast<unsigned>(i + 1));
         return false;
       }
       if (!refd[i]) {
-        say("J%u nincs referenciazva: elobb Referencia felvetel (ref).", static_cast<unsigned>(i + 1));
+        say("J%u nincs referenciázva: előbb Referencia felvétel (ref).", static_cast<unsigned>(i + 1));
         return false;
       }
     }
@@ -268,7 +276,7 @@ static bool linBegin(const kin::Frame &goal, float mms) {
   LinearPath np;
   np.begin(start, goal, mms, mms * LIN_DEG_PER_MM, LIN_ACCEL);
   if (np.duration() <= 0) {
-    say("A TCP mar a celban van.");
+    say("A TCP már a célban van.");
     return false;
   }
   int n = static_cast<int>(np.duration() / 0.1f) + 1;
@@ -279,13 +287,13 @@ static bool linBegin(const kin::Frame &goal, float mms) {
   for (int k = 1; k <= n; k++) {
     float qn[NUM_AXES], em, ed;
     if (!kin::inverse(np.at(dt * k), q, mn, mx, qn, &em, &ed, 25)) {
-      say("A palya nem jarhato (%.0f%%-nal %.1f mm / %.1f fok hiba): hatotavon, izuleti hataron vagy szingularitason kivul.",
+      say("A pálya nem járható (%.0f%%-nál %.1f mm / %.1f° hiba): hatótávon, ízületi határon vagy szingularitáson kívül.",
           100.0f * k / n, em, ed);
       return false;
     }
     for (size_t i = 0; i < NUM_AXES; i++) {
       if (fabsf(qn[i] - q[i]) > 40.0f) {
-        say("A palya szingularitason megy at (J%u ugrik %.0f fokot): valassz masik utat.", static_cast<unsigned>(i + 1),
+        say("A pálya szingularitáson megy át (J%u %.0f°-ot ugrik): válassz másik utat.", static_cast<unsigned>(i + 1),
             fabsf(qn[i] - q[i]));
         return false;
       }
@@ -305,7 +313,7 @@ static bool linBegin(const kin::Frame &goal, float mms) {
 static void linTick(uint32_t now) {
   if (!linActive || now - linLast < LIN_TICK_MS) return;
   if (!virt && !armed) {
-    linHalt("ARM kikapcsolt");
+    linHalt("ARM kikapcsolva");
     return;
   }
   float dt = (now - linLast) / 1000.0f;
@@ -314,7 +322,7 @@ static void linTick(uint32_t now) {
   if (!virt)
     for (size_t i = 0; i < NUM_AXES; i++)
       if (!S[i].online) {
-        linHalt("izulet offline");
+        linHalt("ízület nem elérhető");
         return;
       }
   float mn[NUM_AXES], mx[NUM_AXES], qn[NUM_AXES], em, ed;
@@ -358,7 +366,7 @@ static void linTick(uint32_t now) {
   linT = tNext;
   if (lpath.done(linT)) {
     linActive = false;
-    say("Linearis mozgas kesz.");
+    say("Lineáris mozgás kész.");
   }
 }
 
@@ -375,9 +383,9 @@ static bool seqBeginStep() {
 }
 
 static void seqStart(const char *name, bool loop) {
-  seqAbort("uj szekvencia indul");
+  seqAbort("új szekvencia indul");
   if (!virt && !armed) {
-    say("Nincs engedelyezve a mozgas (ARM).");
+    say("A mozgás nincs engedélyezve (ARM).");
     return;
   }
   char *pos = static_cast<char *>(malloc(DATA_MAX + 1));
@@ -385,7 +393,7 @@ static void seqStart(const char *name, bool loop) {
   if (!pos || !seq) {
     free(pos);
     free(seq);
-    say("Nincs eleg memoria.");
+    say("Nincs elég memória.");
     return;
   }
   dataRead("positions", pos, DATA_MAX + 1);
@@ -399,7 +407,7 @@ static void seqStart(const char *name, bool loop) {
   free(pos);
   free(seq);
   if (n < 0) {
-    say("Szekvencia hiba (%s): %s", name, err);
+    say("Szekvenciahiba (%s): %s", name, err);
     return;
   }
   seqN = n;
@@ -410,13 +418,13 @@ static void seqStart(const char *name, bool loop) {
     seqN = 0;
     return;
   }
-  say("Szekvencia indul: %s (%d lepes%s)", name, n, loop ? ", ismetles" : "");
+  say("Szekvencia indul: %s (%d lépés%s)", name, n, loop ? ", ismetles" : "");
 }
 
 static void seqTick(uint32_t now) {
   if (seqPhase == SeqPhase::IDLE) return;
   if (!virt && !armed) {
-    seqAbort("ARM kikapcsolt");
+    seqAbort("ARM kikapcsolva");
     return;
   }
   if (seqPhase == SeqPhase::MOVING) {
@@ -428,7 +436,7 @@ static void seqTick(uint32_t now) {
         gc.cmd = Cmd::GRIP;
         gc.value = seqSteps[seqIdx].grip;
         if (!doGrip(gc)) {
-          seqAbort("gripper hiba");
+          seqAbort("markoló hiba");
           return;
         }
         seqGripWait = true;
@@ -443,12 +451,12 @@ static void seqTick(uint32_t now) {
       if (!seqLoop) {
         seqPhase = SeqPhase::IDLE;
         seqN = seqIdx = 0;
-        say("Szekvencia kesz.");
+        say("Szekvencia kész.");
         return;
       }
       seqIdx = 0;
     }
-    if (!seqBeginStep()) seqAbort("lepes hiba");
+    if (!seqBeginStep()) seqAbort("lépéshiba");
   }
 }
 
@@ -486,14 +494,13 @@ static bool gripRequest(const mks::Frame &req, grip::Status &out) {
 
 static void gripNotify(uint8_t flags) {
   const uint8_t ch = flags ^ G.lastFlags;
-  if ((ch & grip::F_OBJECT) && (flags & grip::F_OBJECT)) say("Gripper: targy erzekelve, tartja.");
-  if ((ch & grip::F_FAULT) && (flags & grip::F_FAULT)) say("Gripper: TULARAM, a servo elengedve.");
-  if ((ch & grip::F_NOSENSOR) && (flags & grip::F_NOSENSOR)) say("Gripper: az aramerzekelo (INA219) nem valaszol.");
+  if ((ch & grip::F_OBJECT) && (flags & grip::F_OBJECT)) say("Markoló: tárgy érzékelve, tartja.");
+  if ((ch & grip::F_FAULT) && (flags & grip::F_FAULT)) say("Markoló: TÚLÁRAM, a servo elengedve.");
+  if ((ch & grip::F_NOSENSOR) && (flags & grip::F_NOSENSOR)) say("Markoló: az áramérzékelő (INA219) nem válaszol.");
   G.lastFlags = flags;
 }
 
 static void pollGripper(uint32_t now) {
-  if (virt) return;
   if (!G.online && now < G.nextTry) return;
   grip::Status s;
   if (!gripRequest(grip::makeStatusReq(), s)) {
@@ -501,13 +508,13 @@ static void pollGripper(uint32_t now) {
     else if (++G.fails >= 3) {
       G.online = false;
       G.nextTry = now + 2000;
-      say("Gripper offline.");
+      say("A markoló nem elérhető.");
     }
     return;
   }
   if (!G.online) {
     G.lastFlags = s.flags;
-    say("Gripper online.");
+    say("A markoló elérhető.");
   }
   G.online = true;
   G.fails = 0;
@@ -528,11 +535,11 @@ static bool doGrip(const Command &c) {
     return true;
   }
   if (c.flag == 0 && !armed) {
-    say("Nincs engedelyezve a mozgas (ARM).");
+    say("A mozgás nincs engedélyezve (ARM).");
     return false;
   }
   if (!G.online) {
-    say("Gripper offline.");
+    say("A markoló nem elérhető.");
     return false;
   }
   mks::Frame fr;
@@ -545,13 +552,13 @@ static bool doGrip(const Command &c) {
     gripNotify(s.flags);
     return true;
   }
-  say("Gripper nem valaszol.");
+  say("A markoló nem válaszol.");
   return false;
 }
 
 static bool physicalOnly(const char *what) {
   if (!virt) return false;
-  say("%s: fizikai muvelet, kapcsolj Physical modba.", what);
+  say("%s: fizikai művelet, kapcsolj Fizikai módba.", what);
   return true;
 }
 
@@ -562,7 +569,7 @@ static void execute(const Command &c, bool fromWs) {
       lastPing = millis();
       break;
     case Cmd::MODE:
-      seqAbort("modvaltas");
+      seqAbort("módváltás");
       if (c.flag == 1) {
         if (!virt) {
           stopAllPhysical();
@@ -570,37 +577,37 @@ static void execute(const Command &c, bool fromWs) {
           for (size_t i = 0; i < NUM_AXES; i++) vtgt[i] = vdeg[i];
         }
         virt = true;
-        say("Virtual mod: a kar nem mozog, a felulet szimulal.");
+        say("Virtuális mód: a kar nem mozog, a felület szimulál.");
       } else {
         stopAllVirtual();
         armed = false;
         virt = false;
-        say("Physical mod: a mozgashoz ARM kell.");
+        say("Fizikai mód: a mozgáshoz ARM kell.");
       }
       break;
     case Cmd::SYNC:
       for (size_t i = 0; i < NUM_AXES; i++)
         if (S[i].online && refd[i]) vdeg[i] = vtgt[i] = S[i].deg;
-        else say("J%u kihagyva (offline vagy nincs referenciazva).", static_cast<unsigned>(i + 1));
-      say("Virtualis szogek a fizikaihoz igazitva.");
+        else say("J%u kihagyva (nem elérhető vagy nincs referenciázva).", static_cast<unsigned>(i + 1));
+      say("A virtuális szögek a fizikaihoz igazítva.");
       break;
     case Cmd::ARM:
       if (c.flag) {
-        if (virt) { say("Virtual modban nincs ARM (kapcsolj Physical modba)."); break; }
+        if (virt) { say("Virtuális módban nincs ARM (kapcsolj Fizikai módba)."); break; }
         armed = true;
         armFromWs = fromWs;
         lastPing = millis();
-        say("ARM bekapcsolva%s.", fromWs ? " (kapcsolat-figyelessel)" : "");
+        say("ARM bekapcsolva%s.", fromWs ? " (kapcsolatfigyeléssel)" : "");
       } else {
         stopAllPhysical();
         armed = false;
-        say("ARM kikapcsolva, lassu stop.");
+        say("ARM kikapcsolva, lassú leállás.");
       }
       break;
     case Cmd::ESTOP:
       seqAbort("vesz-stop");
       estopAll();
-      say("VESZSTOP elkuldve minden motornak, ARM kikapcsolva.");
+      say("VÉSZSTOP elküldve minden motornak, ARM kikapcsolva.");
       break;
     case Cmd::STOP:
       if (c.joint < 0) {
@@ -619,15 +626,15 @@ static void execute(const Command &c, bool fromWs) {
         if (c.joint >= 0 && i != j) continue;
         if (!S[i].online) continue;
         const AxisResult r = axes[i]->setEnable(c.flag == 1);
-        if (r != AxisResult::OK) say("J%u enable hiba: %s", static_cast<unsigned>(i + 1), toString(r));
+        if (r != AxisResult::OK) say("J%u engedélyezési hiba: %s", static_cast<unsigned>(i + 1), toString(r));
       }
       break;
     case Cmd::ZERO: {
       if (physicalOnly("zero")) break;
-      if (!S[j].online) { say("J%u offline.", static_cast<unsigned>(j + 1)); break; }
+      if (!S[j].online) { say("J%u nem elérhető.", static_cast<unsigned>(j + 1)); break; }
       const AxisResult r = axes[j]->setZero();
       if (r == AxisResult::OK) refd[j] = true;
-      say(r == AxisResult::OK ? "J%u nullpont beallitva (referenciazva)." : "J%u nullazas hiba.", static_cast<unsigned>(j + 1));
+      say(r == AxisResult::OK ? "J%u nullpont beallitva (referenciazva)." : "J%u nullázási hiba.", static_cast<unsigned>(j + 1));
       break;
     }
     case Cmd::REF: {
@@ -637,16 +644,16 @@ static void execute(const Command &c, bool fromWs) {
       int ok = 0, skipped = 0;
       for (size_t i = 0; i < NUM_AXES; i++) {
         if (!S[i].online) { skipped++; continue; }
-        if (S[i].st != 1) { say("J%u mozog, a referencia nem vehet fel.", static_cast<unsigned>(i + 1)); continue; }
+        if (S[i].st != 1) { say("J%u mozog, a referencia nem vehető fel.", static_cast<unsigned>(i + 1)); continue; }
         if (axes[i]->setZero() == AxisResult::OK) {
           refd[i] = true;
           S[i].deg = 0;
           ok++;
         } else {
-          say("J%u nullazas hiba.", static_cast<unsigned>(i + 1));
+          say("J%u nullázási hiba.", static_cast<unsigned>(i + 1));
         }
       }
-      say("Referencia: %d izulet referenciazva%s. A jelenlegi allas a 0 fok.", ok, skipped ? ", az offline kihagyva" : "");
+      say("Referencia: %d ízület referenciázva%s. A jelenlegi állás a 0°.", ok, skipped ? ", az offline kihagyva" : "");
       break;
     }
     case Cmd::MOVE:
@@ -701,11 +708,11 @@ static void execute(const Command &c, bool fromWs) {
       break;
     case Cmd::GRIPCFG: {
       if (physicalOnly("gripcfg")) break;
-      if (!G.online) { say("Gripper offline."); break; }
+      if (!G.online) { say("A markoló nem elérhető."); break; }
       grip::Status s;
       if (gripRequest(grip::makeSetup(static_cast<uint16_t>(c.angles[0]), static_cast<uint16_t>(c.angles[1])), s))
-        say("Gripper: nyitott %.0f us, zart %.0f us (elmentve a csomoponton).", c.angles[0], c.angles[1]);
-      else say("Gripper nem valaszol.");
+        say("Markoló: nyitott %.0f µs, zárt %.0f µs (elmentve a csomóponton).", c.angles[0], c.angles[1]);
+      else say("A markoló nem válaszol.");
       break;
     }
     case Cmd::SEQ_RUN:
@@ -714,22 +721,22 @@ static void execute(const Command &c, bool fromWs) {
       break;
     case Cmd::SEQ_STOP:
       if (seqPhase == SeqPhase::IDLE) break;
-      seqAbort("kerelemre");
+      seqAbort("kérésre");
       if (virt) stopAllVirtual();
       else stopAllPhysical();
       break;
     case Cmd::LEARN:
       if (c.flag) {
         if (physicalOnly("learn")) break;
-        if (!S[j].online) { say("J%u offline.", static_cast<unsigned>(j + 1)); break; }
+        if (!S[j].online) { say("J%u nem elérhető.", static_cast<unsigned>(j + 1)); break; }
         learnJoint = static_cast<int>(j);
         lMin = lMax = S[j].deg;
-        say("J%u hatar-tanitas: told kezzel a ket vegallasig (elobb tamaszd ala, majd en %u 0).",
+        say("J%u határtanítás: told kézzel a két végállásig (előbb támaszd alá, majd en %u 0).",
             static_cast<unsigned>(j + 1), static_cast<unsigned>(j + 1));
       } else if (learnJoint >= 0) {
         char b[120];
         if (buildLearnedJson(b, sizeof b, learnJoint + 1, lMin, lMax)) webBroadcast(b);
-        say("J%d tanitott tartomany: %.1f ... %.1f fok", learnJoint + 1, lMin, lMax);
+        say("J%d tanított tartomány: %.1f ... %.1f°", learnJoint + 1, lMin, lMax);
         learnJoint = -1;
       }
       break;
@@ -742,28 +749,28 @@ static void execute(const Command &c, bool fromWs) {
       axes[j]->setConfig(cfgs[j]);
       settingsSaveAxes(cfgs);
       sendConfig();
-      say("J%u konfiguracio mentve.", static_cast<unsigned>(j + 1));
+      say("J%u konfiguráció mentve.", static_cast<unsigned>(j + 1));
       break;
     case Cmd::WIFI_SET:
       strlcpy(wifiCfg.ssid, c.ssid, sizeof wifiCfg.ssid);
       strlcpy(wifiCfg.pass, c.pass, sizeof wifiCfg.pass);
       settingsSaveWifi(wifiCfg);
-      say("WiFi mentve (%s), ujrainditas...", wifiCfg.ssid);
+      say("WiFi mentve (%s), újraindítás...", wifiCfg.ssid);
       rebootAt = millis() + 1000;
       break;
     case Cmd::WIFI_GET:
       sendNet();
       break;
     case Cmd::REBOOT:
-      say("Ujrainditas...");
+      say("Újraindítás...");
       rebootAt = millis() + 500;
       break;
     case Cmd::HELP:
-      say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [dps] | sync | ping");
-      say("move j fok [dps] | jog j fok [dps] | movej a1..aN [dps] | seq run|loop <nev> | seq stop");
+      say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [fok/s] | sync | ping");
+      say("move j fok [fok/s] | jog j fok [fok/s] | movej a1..aN [fok/s] | seq run|loop <név> | seq stop");
       say("movel x y z rx ry rz [mm/s] | jogl x|y|z|rx|ry|rz mm|fok [mm/s]");
-      say("grip <0-100|open|close> [%/s] [mA] | grip stop | grip release | gripcfg <us nyitott> <us zart>");
-      say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j attetel inv min max rpm acc | wifi ssid|jelszo | wifi? | reboot");
+      say("grip <0-100|open|close> [%/s] [mA] | grip stop | grip release | gripcfg <µs nyitott> <µs zárt>");
+      say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j áttétel inv min max rpm acc | wifi ssid|jelszó | wifi? | reboot");
       break;
   }
 }
@@ -794,13 +801,13 @@ static void pollAxes(uint32_t now) {
         s.online = false;
         refd[i] = false;
         s.nextTry = now + 2000;
-        say("J%u offline, a referencia elveszett.", static_cast<unsigned>(i + 1));
+        say("J%u nem elérhető, a referencia elveszett.", static_cast<unsigned>(i + 1));
       }
       continue;
     }
     if (!s.online) {
       refd[i] = false;  // újraindult motor: a nullpontja ismeretlen
-      say("J%u online (referencia felvetel szukseges).", static_cast<unsigned>(i + 1));
+      say("J%u elérhető (referenciafelvétel szükséges).", static_cast<unsigned>(i + 1));
     }
     s.online = true;
     s.fails = 0;
@@ -827,9 +834,9 @@ static void broadcastStatus() {
   kin::forward(q, tp);
   const float tcp[6] = {tp.x, tp.y, tp.z, tp.rx, tp.ry, tp.rz};
   GripSnap gs;
-  if (virt) gs = GripSnap{true, static_cast<uint8_t>(vgPos + 0.5f), static_cast<uint8_t>(vgTgt + 0.5f), 0,
+  if (virt) gs = GripSnap{G.online, true, static_cast<uint8_t>(vgPos + 0.5f), static_cast<uint8_t>(vgTgt + 0.5f), 0,
                           static_cast<uint8_t>(fabsf(vgTgt - vgPos) > 0.01f ? grip::F_MOVING : 0)};
-  else gs = GripSnap{G.online, G.st.pos, G.st.target, G.st.mA, G.st.flags};
+  else gs = GripSnap{G.online, false, G.st.pos, G.st.target, G.st.mA, G.st.flags};
   char b[1250];
   const int step = seqPhase == SeqPhase::IDLE ? 0 : seqIdx + 1;
   if (buildStatusJson(b, sizeof b, snaps, NUM_AXES, armed, virt, webClients(), learnJoint >= 0 ? learnJoint + 1 : 0,
@@ -853,7 +860,7 @@ void setup() {
     vspd[i] = DEFAULT_DPS;
   }
   webBegin(wifiCfg.ssid, wifiCfg.pass);
-  say("Kesz. %s, SSID: %s, IP: %s (http://armold.local). Virtual mod.", webMode(), webSsid(), webIp());
+  say("Kész. %s, SSID: %s, IP: %s (http://armold.local). Virtuális mód.", webMode(), webSsid(), webIp());
 }
 
 void loop() {
@@ -878,7 +885,7 @@ void loop() {
   for (int k = 0; k < 4 && webPopCommand(cmdLine, sizeof cmdLine); k++) handleLine(cmdLine, true);
 
   if (webOtaActive() && !otaHandled) {  // firmware-frissítés: a kar álljon meg
-    seqAbort("firmware-frissites");
+    seqAbort("firmware-frissítés");
     estopAll();
     otaHandled = true;
   }
@@ -895,10 +902,10 @@ void loop() {
   }
 
   if (armed && armFromWs && now - lastPing > WATCHDOG_MS) {  // a böngésző eltűnt
-    seqAbort("kapcsolat megszakadt");
+    seqAbort("a kapcsolat megszakadt");
     stopAllPhysical();
     armed = false;
-    say("Kapcsolat megszakadt: ARM kikapcsolva, lassu stop.");
+    say("A kapcsolat megszakadt: ARM kikapcsolva, lassú leállás.");
   }
 
   webTick();

@@ -6,10 +6,10 @@ using namespace mks;
 const char *toString(AxisResult r) {
   switch (r) {
     case AxisResult::OK: return "ok";
-    case AxisResult::TIMEOUT: return "nincs valasz";
-    case AxisResult::BAD_REPLY: return "ertelmezhetetlen valasz";
-    case AxisResult::MOTOR_FAIL: return "a motor elutasitotta";
-    case AxisResult::OUT_OF_RANGE: return "hataron kivul / ervenytelen adat";
+    case AxisResult::TIMEOUT: return "nincs válasz";
+    case AxisResult::BAD_REPLY: return "értelmezhetetlen válasz";
+    case AxisResult::MOTOR_FAIL: return "a motor elutasította";
+    case AxisResult::OUT_OF_RANGE: return "határon kívül / érvénytelen adat";
   }
   return "?";
 }

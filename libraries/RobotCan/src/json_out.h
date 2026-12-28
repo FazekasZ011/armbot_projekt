@@ -15,7 +15,8 @@ struct AxisSnap {
 };
 
 struct GripSnap {
-  bool online;
+  bool online;          // a valódi gripper válaszol a buszon (Virtual módban is mérve)
+  bool sim;             // Virtual mód: a pozíció és a cél szimulált
   uint8_t pos, target;  // %, 0 zárt .. 100 nyitott
   uint16_t mA;
   uint8_t flags;        // grip::Flags

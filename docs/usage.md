@@ -35,3 +35,10 @@ A firmware addig nem enged fizikai mozgást, amíg az ízület nincs **referenci
 - A Markoló kártyán a csúszka 0 (zárt) és 100 (nyitott) között állít, elengedéskor indul a mozgás. Nyit/Zár gombok, Megáll (tart), Elenged (a servo nem tart).
 - Zárás közben, ha az áram a korlát fölé megy és ott marad, a markoló megáll és tartja a tárgyat ("tárgy megfogva"). A korlát mA-ben állítható.
 - Virtual módban a markoló szimulált. Physical módban a mozgás ARM-hoz kötött. Üzembe helyezés: `docs/gripper.md`.
+
+
+## Kalibrációs varázsló (v0.11)
+A "Kalibrációs varázsló" kártyát nyisd ki: végigvezet a fizikai módon, referencián, ARM-en, az irányok ellenőrzésén (hibás irány: "Fordított") és a határok tanításán. Vészleállító legyen kéznél.
+
+## Pozíciók és szekvenciák rendezése
+Pozíciók: Átnevez (a szekvenciákban is átíródik), ↑↓ sorrend a mappán belül, Mappa, Frissít. Szekvenciák: ↑↓, átnevezés a szerkesztőben, lépés ⧉ másolása.

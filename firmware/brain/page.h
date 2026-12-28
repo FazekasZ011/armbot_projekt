@@ -12,7 +12,7 @@ header{position:sticky;top:0;z-index:5;background:#0b0b0cf0;border-bottom:1px so
 h1{font-size:20px;margin:0 6px 0 0}
 main{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
 .mut{color:var(--mut);font-size:13px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}
 .dot.on{background:var(--ok)}
@@ -31,7 +31,12 @@ input,select{background:#0b0b0c;color:var(--tx);border:1px solid var(--line);bor
 input.w,select.w{width:150px}select.wsel{width:140px}
 input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 input[type=checkbox]{width:auto}
-.jr{display:grid;grid-template-columns:34px 1fr 62px 78px;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.jr{display:grid;grid-template-columns:62px 1fr 64px;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.jn{font-weight:600}.jn small{display:block;font-weight:400;color:var(--mut);font-size:11px;line-height:1.2}
+.lim{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:2px}
+.val.near{color:#f0a64f}.val.lim2{color:var(--bad)}
+.sm{padding:6px 9px;font-size:13px}
+.prow .sm.on{background:var(--acc);border-color:var(--acc)}
 .val{font:15px ui-monospace,monospace;text-align:right}
 .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line)}
 .pn{font-weight:600;flex:1;min-width:90px}.pa{flex-basis:100%;order:3}
@@ -52,27 +57,40 @@ progress{width:100%}
 .jg button{padding:10px 0}
 .xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .xyz label{display:block;font-size:12px;color:var(--mut)}.xyz input{width:100%}
-canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none;display:block}
+canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:pan-y;display:block}
 .cvw{position:relative}.cvw #gl{position:absolute;left:0;top:0;height:100%}.cvw #cv{position:relative;background:transparent}
 [hidden]{display:none!important}
 details summary{cursor:pointer;color:var(--mut);margin-top:8px}
+@media(max-width:560px){
+body{font-size:16px}header{padding:8px 10px;gap:6px}h1{font-size:18px}
+main{padding:8px;gap:10px}.card{padding:11px}
+button{min-height:42px;padding:9px 10px}.sm{min-height:36px;padding:6px 9px}
+input,select{min-height:40px}input[type=range]{min-height:34px}
+.jg{grid-template-columns:repeat(4,1fr)}
+.xyz{grid-template-columns:repeat(2,1fr)}
+.tcp{grid-template-columns:repeat(3,1fr)}.tcp b{font-size:15px}
+.deg{font-size:26px}
+.fab{width:66px;height:66px;right:10px;bottom:10px}
+input.w,select.w{width:100%}
+}
 </style></head><body>
 <header>
 <h1>Armold</h1>
 <span id="conn" class="pill bad">nincs kapcsolat</span>
 <span id="robot" class="pill">Robot: -</span>
-<span id="refchip" class="pill" hidden>Ref: -</span>
+<span id="grchip" class="pill">Markoló: -</span>
+<span id="refchip" class="pill" hidden>Referencia: -</span>
 <span id="net" class="mut"></span>
 </header>
 <main>
 <section class="card">
-<div class="seg"><button id="mphys">PHYSICAL</button><button id="mvirt" class="act">VIRTUAL</button></div>
-<div class="row"><button id="ref" class="pri" hidden>Referencia felvétel</button><button id="arm" hidden>ARM: ki</button><button id="home">Reset to Home</button><button id="sync">Sync to Physical</button></div>
+<div class="seg"><button id="mphys">FIZIKAI</button><button id="mvirt" class="act">VIRTUÁLIS</button></div>
+<div class="row"><button id="ref" class="pri" hidden>Referencia felvétel</button><button id="arm" hidden>Mozgásengedély (ARM): ki</button><button id="home">Alaphelyzet</button><button id="sync">Szinkron a fizikaihoz</button></div>
 <div class="mut" id="modehint"></div>
 </section>
 <section class="card"><h2>Kar és TCP <span class="mut">(húzd a forgatáshoz, görgő/+− a nagyításhoz)</span></h2>
 <div class="cvw"><canvas id="gl" width="640" height="400" hidden></canvas><canvas id="cv" width="640" height="400"></canvas></div>
-<div class="row"><button id="v_iso">ISO</button><button id="v_front">Elöl</button><button id="v_side">Oldal</button><button id="v_top">Felül</button><button id="v_zin">+</button><button id="v_zout">−</button></div>
+<div class="row"><button id="v_iso">Térbeli</button><button id="v_front">Elöl</button><button id="v_side">Oldal</button><button id="v_top">Felül</button><button id="v_zin">+</button><button id="v_zout">−</button></div>
 <details id="meshcard"><summary>3D modell (STEP-ből) <span id="meshst" class="mut"></span></summary>
 <div class="row"><input type="file" id="meshf" accept=".gz"><button id="meshup">Feltöltés</button><button id="meshdel">Törlés</button></div>
 <div class="mut">Az armold_mesh.bin.gz fájlt egyszer kell feltölteni, a kar flash-ében marad (frissítés után is). Nélküle az egyszerű rajz látszik.</div></details>
@@ -83,9 +101,9 @@ details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 <span class="mut">sebesség</span><input id="lsp" type="number" min="1" max="500" value="50"><span class="mut">mm/s</span></div>
 <div class="jg" id="jogg"></div>
 <div class="row"><label class="mut"><input type="checkbox" id="lkeys" checked> Billentyűk: W/S = Y+/−, A/D = X−/+, E/Q = Z+/−, R/F = Z körüli forgatás (Esc = vészstop)</label></div>
-<h2 style="margin-top:14px">Move to position</h2>
+<h2 style="margin-top:14px">Mozgás pozícióba</h2>
 <div class="xyz" id="lpos"></div>
-<div class="row"><button id="lcur">Aktuális</button><button id="lgo" class="pri">Move to position</button></div>
+<div class="row"><button id="lcur">Aktuális</button><button id="lgo" class="pri">Mozgás pozícióba</button></div>
 <div class="mut">A pálya az indulás előtt végig ellenőrzött: ha nem érhető el vagy szingularitáson megy át, nem indul el. Forgatás a talp tengelyei körül.</div></section>
 <section class="card"><h2>Markoló <span class="pill" id="grst">-</span></h2>
 <input type="range" id="grp" min="0" max="100" value="100"><div class="row"><span class="mut">zárt</span><b id="grv">100%</b><span class="mut">nyitott</span><span class="mut" id="grma"></span></div>
@@ -95,9 +113,9 @@ details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 <details><summary>Végállások beállítása</summary>
 <div class="row"><span class="mut">nyitott</span><input id="grus0" type="number" min="500" max="2500" value="1900"><span class="mut">µs</span>
 <span class="mut">zárt</span><input id="grus1" type="number" min="500" max="2500" value="1100"><span class="mut">µs</span><button id="grcfg">Mentés a markolóba</button></div>
-<div class="mut">Physical módban, ARM nélkül is. Óvatosan, kis lépésekkel keresd meg a mechanikus végállást: a servo ne feszüljön az ütközőnek.</div></details>
-<div class="mut">Zárás közben, ha az áram a korlát fölé megy és ott marad, a markoló megáll és tartja a tárgyat. Zárás/nyitás Physical módban ARM-hoz kötött.</div></section>
-<section class="card"><h2>Joint angles <span class="mut" id="seqinfo"></span></h2>
+<div class="mut">Fizikai módban, ARM nélkül is. Óvatosan, kis lépésekkel keresd meg a mechanikus végállást: a servo ne feszüljön az ütközőnek.</div></details>
+<div class="mut">Zárás közben, ha az áram a korlát fölé megy és ott marad, a markoló megáll és tartja a tárgyat. Zárás/nyitás Fizikai módban ARM-hoz kötött (mozgásengedély).</div></section>
+<section class="card"><h2>Ízületi szögek <span class="mut" id="seqinfo"></span></h2>
 <div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span></div>
 <div id="rows"></div></section>
 <section class="card"><h2>Mentett pozíciók</h2>
@@ -105,16 +123,20 @@ details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 <div id="plist"></div></section>
 <section class="card"><h2>Szekvenciák</h2>
 <div id="slist"></div>
-<div class="row"><button id="snew">+ Új szekvencia</button><button id="sstop">Szekvencia stop</button></div>
+<div class="row"><button id="snew">+ Új szekvencia</button><button id="sstop">Szekvencia leállítása</button></div>
 <div id="sed" hidden>
 <div class="row"><input id="sname" class="w" placeholder="Szekvencia neve" maxlength="23"></div>
 <div id="ssteps"></div>
 <div class="row"><button id="sadd">+ Lépés</button><button id="ssave" class="pri">Mentés</button><button id="scancel">Mégse</button></div>
 <div class="mut">Egy lépés: pozíció, sebesség (°/s), szünet (ms). Legfeljebb 16 lépés.</div>
 </div></section>
+<details class="card" id="wiz"><summary>Kalibrációs varázsló</summary>
+<div class="mut" id="wizstep"></div>
+<div id="wiztext" style="margin:8px 0"></div>
+<div class="row" id="wizbtn"></div></details>
 <details class="card" id="comm"><summary>Üzembe helyezés és ízületi beállítások</summary>
-<div class="row"><button id="stopall">Stop (lassú)</button><button id="enall">Mind enable</button><button id="disall">Mind disable</button></div>
-<div class="mut">Csak Physical módban. Tanítás, nullázás, jog, konfiguráció ízületenként.</div>
+<div class="row"><button id="stopall">Lassú leállítás</button><button id="enall">Mind engedélyez</button><button id="disall">Mind letilt</button></div>
+<div class="mut">Csak Fizikai módban. Tanítás, nullázás, jog, konfiguráció ízületenként.</div>
 <div id="joints" class="grid2"></div></details>
 <section class="card"><h2>Napló</h2><div id="log"></div></section>
 <section class="card"><h2>WiFi</h2>
@@ -129,8 +151,8 @@ details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 <button id="estop" class="fab" title="Vészstop (Esc)">STOP</button>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
-const NM=['BASE','SHOULDER','ELBOW','WRIST 1','WRIST 2','WRIST 3'];
-const SN={0:'hiba',1:'áll',2:'gyorsul',3:'lassul',4:'teljes seb.',5:'homing',6:'kalibráció'};
+const NM=['Talp','Váll','Könyök','1. csukló','2. csukló','3. csukló'];
+const SN={0:'hiba',1:'áll',2:'gyorsul',3:'lassul',4:'teljes seb.',5:'nullpontkeresés',6:'kalibráció'};
 let ws,armed=false,virt=true,cfg=[],cards=[],rows=[],ang=[],learned={},positions=[],seqs=[],editing=null,drag=-1;
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const clean=s=>String(s).replace(/[|;:,\n\r]/g,' ').trim().slice(0,23);
@@ -270,7 +292,7 @@ $('#meshup').onclick=async()=>{const f=$('#meshf').files[0];if(!f){alert('Válas
   try{const r=await fetch('/mesh',{method:'POST',body:f});if(!r.ok){meshStatus('(hiba: '+(await r.text())+')');return}await loadMesh(true)}catch(e){meshStatus('(feltöltési hiba)')}};
 $('#meshdel').onclick=async()=>{if(!confirm('Törlöd a feltöltött 3D modellt?'))return;
   try{await fetch('/mesh',{method:'POST',body:''});await loadMesh(true)}catch(e){}};
-function fit(){const w=$('#cv').parentNode.clientWidth;if(!w)return;const d=Math.min(2,window.devicePixelRatio||1),W=Math.round(w*d),H=Math.round(W*.625);
+function fit(){const w=$('#cv').parentNode.clientWidth;if(!w)return;const d=Math.min(2,window.devicePixelRatio||1),W=Math.round(w*d),H=Math.round(W*(w<560?.9:.625));
   ['#cv','#gl'].forEach(s=>{$(s).width=W;$(s).height=H});drawArm()}
 window.addEventListener('resize',fit);
 function drawArm(){
@@ -307,19 +329,80 @@ function drawArm(){
 (function(){const box=$('#tcp');['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
   d.innerHTML=`<span class="mut">${n} ${i<3?'(mm)':'(°)'}</span><b id="t${i}">-</b>`;box.appendChild(d)})})();
 function setTcp(t){lastTcp=t;t.forEach((v,i)=>{$('#t'+i).textContent=(v>=0?'+':'')+v.toFixed(1)})}
-$('#cv').onpointerdown=e=>{dragCv=[e.clientX,e.clientY]};
-window.addEventListener('pointerup',()=>{dragCv=null});
-$('#cv').onpointermove=e=>{if(!dragCv)return;az+=(e.clientX-dragCv[0])*0.01;elv=Math.max(-0.1,Math.min(1.55,elv+(e.clientY-dragCv[1])*0.01));dragCv=[e.clientX,e.clientY];drawArm()};
+const ptrs=new Map();let pinch0=0,zoom0=1;
+$('#cv').onpointerdown=e=>{ptrs.set(e.pointerId,[e.clientX,e.clientY]);dragCv=[e.clientX,e.clientY];
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);zoom0=zoom}
+  try{$('#cv').setPointerCapture(e.pointerId)}catch(x){}};
+const ptrEnd=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)dragCv=null};
+window.addEventListener('pointerup',ptrEnd);window.addEventListener('pointercancel',ptrEnd);
+$('#cv').onpointermove=e=>{
+  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(pinch0>0){zoom=Math.max(.5,Math.min(3,zoom0*dd/pinch0));drawArm()}return}
+  if(!dragCv)return;
+  az+=(e.clientX-dragCv[0])*0.01;
+  if(e.pointerType!=='touch')elv=Math.max(-0.1,Math.min(1.55,elv+(e.clientY-dragCv[1])*0.01));  /* érintésnél a függőleges húzás görgeti az oldalt */
+  dragCv=[e.clientX,e.clientY];drawArm()};
 $('#cv').onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*(e.deltaY<0?1.1:.9)));drawArm()};
 [['iso',.7,.35],['front',0,.04],['side',Math.PI/2,.04],['top',0,1.55]].forEach(([n,a,e])=>{$('#v_'+n).onclick=()=>{az=a;elv=e;drawArm()}});
 $('#v_zin').onclick=()=>{zoom=Math.min(3,zoom*1.2);drawArm()};
 $('#v_zout').onclick=()=>{zoom=Math.max(.5,zoom/1.2);drawArm()};
+/* ---- kalibrációs varázsló: a meglévő parancsokra épül (mode, ref, arm, jog, learn, cfg) ---- */
+const WZ={s:0,j:0,phase:0,ax:[],t:null};  /* s: lépés; j: ízület; phase: a határtanítás állapota */
+const wzN=()=>cfg.length||6;
+function wzCfg(i,patch){const a=cfg[i];if(!a)return;const v={gear:a.gear,inv:a.inv?1:0,min:a.min,max:a.max,rpm:a.rpm,acc:a.acc,...patch};
+  send(`cfg ${i+1} ${v.gear} ${v.inv} ${v.min} ${v.max} ${v.rpm} ${v.acc}`)}
+function wzGo(s,j){WZ.s=s;if(j!=null)WZ.j=j;WZ.phase=0;WZ.sig=null;wizRender()}
+function wizRender(){
+  const T=$('#wiztext'),B=$('#wizbtn'),S=$('#wizstep');if(!T)return;
+  const n=wzN(),on=WZ.ax.filter(a=>a.on).length,rf=WZ.ax.filter(a=>a.on&&a.rf).length;
+  /* csak változáskor építjük újra: a 10 Hz-es állapotfrissítés ne cserélje ki a gombokat kattintás közben */
+  const sig=[WZ.s,WZ.j,WZ.phase,on,rf,armed,virt,!!learned[WZ.j+1],n].join();
+  if(sig===WZ.sig)return;WZ.sig=sig;B.innerHTML='';
+  const btn=(t,f,c,dis)=>{const b=el('button',t,c||'');if(dis)b.disabled=true;b.onclick=f;B.appendChild(b);return b};
+  const nm=i=>`J${i+1} (${NM[i]||''})`;
+  const steps=['Bevezető','Fizikai mód','Elérhetőség','Referencia','Mozgásengedély','Irányellenőrzés','Határtanítás','Kész'];
+  S.textContent=`${WZ.s+1}/${steps.length} · ${steps[WZ.s]}`+((WZ.s===5||WZ.s===6)?` · ${nm(WZ.j)}`:'');
+  const stop=()=>btn('Kilépés',()=>{WZ.s=0;WZ.phase=0;wizRender()},'');
+  switch(WZ.s){
+  case 0:T.textContent='A varázsló végigvezet a fizikai kar beállításán: fizikai mód, elérhetőség, referencia, mozgásengedély, a mozgásirányok ellenőrzése és (nem kötelezően) a határok tanítása. A vészleállító legyen kéznél, a kar környéke szabad.';
+    btn('Indítás',()=>wzGo(1,0),'pri');break;
+  case 1:T.textContent=virt?'Most Virtuális mód van. A varázsló a valódi karral dolgozik, ezért kapcsolj Fizikai módba.':'Fizikai mód be van kapcsolva.';
+    if(virt)btn('Fizikai mód',()=>{if(confirm('Fizikai mód: a motorok mozoghatnak (ARM után). Folytatod?'))send('mode physical')},'pri');
+    btn('Tovább',()=>wzGo(2),'pri',virt);stop();break;
+  case 2:T.textContent=`Elérhető motorok: ${on}/${n}. Mindegyiknek elérhetőnek kell lennie (CAN-kábel, táp, azonosító 1-${n}).`;
+    btn('Tovább',()=>wzGo(3),'pri',on!==n);stop();break;
+  case 3:T.textContent=`Állítsd a kart a nullhelyzetbe (függőleges, minden ízület 0°), majd vedd fel a referenciát. Referenciázott: ${rf}/${n}.`;
+    btn('Referencia felvétel',()=>{if(confirm('A kar most ismert nullhelyzetben áll (függőleges, minden ízület 0°)?\nA jelenlegi helyzet lesz a 0°.'))send('ref')},'pri');
+    btn('Tovább',()=>wzGo(4),'',rf!==n);stop();break;
+  case 4:T.textContent=armed?'A mozgásengedély (ARM) be van kapcsolva.':'Kapcsold be a mozgásengedélyt (ARM). Utána a kar mozoghat, a vészleállító legyen kéznél.';
+    if(!armed)btn('Mozgásengedély bekapcsolása',()=>send('arm 1'),'pri');
+    btn('Tovább',()=>wzGo(5,0),'pri',!armed);stop();break;
+  case 5:T.textContent=`${nm(WZ.j)}: a gomb 5°-ot mozgat a pozitív irányban. A valódi kar ugyanarra forduljon, mint a 3D modell. Ha ellenkező irányba megy, jelöld fordítottnak, és a varázsló átállítja.`;
+    btn('+5° mozgatás',()=>send(`jog ${WZ.j+1} 5 10`),'pri');
+    btn('Jó irány',()=>{send(`jog ${WZ.j+1} -5 10`);if(WZ.j+1<n)wzGo(5,WZ.j+1);else wzGo(6,0)});
+    btn('Fordított',()=>{send(`jog ${WZ.j+1} -5 10`);const j=WZ.j,v=cfg[j]?!cfg[j].inv:true;
+      clearTimeout(WZ.t);WZ.t=setTimeout(()=>{wzCfg(j,{inv:v?1:0});log('Az irány megfordítva ('+nm(j)+'). Próbáld újra.')},2500)});
+    btn('Kihagy',()=>{if(WZ.j+1<n)wzGo(5,WZ.j+1);else wzGo(6,0)});stop();break;
+  case 6:{const j=WZ.j,L=learned[j+1];
+    if(WZ.phase===0){T.textContent=`${nm(j)} határtanítás (nem kötelező): a tanítás alatt a motor elenged, a kar leeshet. Támaszd alá! Utána told kézzel a két végállásig.`;
+      btn('Tanítás indítása',()=>{if(confirm('A motor elenged, a kar leeshet. Alá van támasztva?')){delete learned[j+1];send(`en ${j+1} 0`);send(`learn ${j+1} 1`);WZ.phase=1;wizRender()}},'pri')}
+    else if(WZ.phase===1){T.textContent=`${nm(j)}: told kézzel a két végállásig, majd nyomd meg a Kész gombot.`;
+      btn('Kész',()=>{send(`learn ${j+1} 0`);WZ.phase=2;wizRender()},'pri')}
+    else{T.textContent=L?`Tanított tartomány: ${L.min.toFixed(1)}° … ${L.max.toFixed(1)}°. Az alkalmazás 3°-os ráhagyással menti a határokat.`:'Várakozás a tanított értékre…';
+      btn('Alkalmaz és tovább',()=>{if(L){wzCfg(j,{min:+(L.min+3).toFixed(1),max:+(L.max-3).toFixed(1)})}send(`en ${j+1} 1`);if(j+1<n)wzGo(6,j+1);else wzGo(7)},'pri',!L)}
+    btn('Kihagy',()=>{if(WZ.phase>0){send(`learn ${j+1} 0`);send(`en ${j+1} 1`)}if(j+1<n)wzGo(6,j+1);else wzGo(7)});stop();break}
+  case 7:T.textContent='Kész. A beállítások mentve. Ha a határtanítás közben megmozgattad a kart, vedd fel újra a referenciát a nullhelyzetben. Ezután kipróbálhatod a mozgásokat Virtuális módban, majd Fizikaiban.';
+    btn('Újrakezdés',()=>wzGo(0),'');btn('Bezár',()=>{WZ.s=0;wizRender();$('#wiz').open=false},'pri');break;
+  }
+}
+$('#wiz').addEventListener('toggle',()=>{if($('#wiz').open)wizRender()});
 /* ---- mód ---- */
 function setMode(v){virt=v;$('#mvirt').classList.toggle('act',v);$('#mphys').classList.toggle('act',!v);
   $('#arm').hidden=v;$('#ref').hidden=v;$('#refchip').hidden=v;$('#sync').hidden=!v;
-  $('#modehint').textContent=v?'Virtual: a kar nem mozog, a felület szimulál. Mozgatás előtt kapcsolj Physical módba.':'Physical: a motorok mozognak, de csak referenciafelvétel és ARM után. A vészleállító kéznél legyen.'}
+  $('#modehint').textContent=v?'Virtuális: a kar nem mozog, a felület szimulál. Mozgatás előtt kapcsolj Fizikai módba.':'Fizikai: a motorok mozognak, de csak referenciafelvétel és mozgásengedély (ARM) után. A vészleállító legyen kéznél.'}
 $('#mvirt').onclick=()=>send('mode virtual');
-$('#mphys').onclick=()=>{if(confirm('Physical mód: a motorok mozoghatnak (ARM után). Folytatod?'))send('mode physical')};
+$('#mphys').onclick=()=>{if(confirm('Fizikai mód: a motorok mozoghatnak (ARM után). Folytatod?'))send('mode physical')};
 $('#arm').onclick=()=>send('arm '+(armed?0:1));
 $('#ref').onclick=()=>{if(confirm('A kar most ismert nullhelyzetben áll (függőleges, minden ízület 0°)?\nA jelenlegi helyzet lesz a 0°.'))send('ref')};
 $('#home').onclick=()=>send('home '+gspeed());
@@ -333,12 +416,13 @@ function buildRows(){
   const box=$('#rows');box.innerHTML='';rows=[];
   cfg.forEach((a,i)=>{
     const r=document.createElement('div');r.className='jr';
-    r.innerHTML='<span class="jn"></span><input type="range" step="0.1"><span class="val">0.0°</span><span class="nm mut"></span>';
-    $('.jn',r).textContent='J'+(i+1);$('.nm',r).textContent=NM[i]||'';
+    r.innerHTML='<span class="jn"></span><div><input type="range" step="0.1"><div class="lim"><span class="l0"></span><span class="l1"></span></div></div><span class="val">0.0°</span>';
+    const jn=$('.jn',r);jn.appendChild(document.createTextNode('J'+(i+1)));jn.appendChild(el('small',NM[i]||'','nm'));
+    $('.l0',r).textContent=a.min+'°';$('.l1',r).textContent=a.max+'°';
     const s=$('input',r),v=$('.val',r);s.min=a.min;s.max=a.max;s.value=ang[i]||0;
     s.oninput=()=>{drag=i;v.textContent=(+s.value).toFixed(1)+'°'};
     s.onchange=()=>{send(`move ${i+1} ${+s.value} ${gspeed()}`);drag=-1};
-    box.appendChild(r);rows.push({s,v});
+    box.appendChild(r);rows.push({s,v,min:+a.min,max:+a.max});
   });
 }
 /* ---- üzembe helyezési kártyák ---- */
@@ -349,14 +433,14 @@ function build(n){
     d.innerHTML=`<h2><span class="dot"></span>J${j} <span class="mut st">-</span></h2>
 <div class="deg"><span class="a">0.00</span><small>° (fizikai)</small></div>
 <div class="mut lr"></div>
-<div class="row"><button class="en">Enable</button><button class="zero">Nulla</button><button class="learn">Tanítás</button></div>
-<div class="row"><button class="jm">−</button><select class="step"><option>1</option><option selected>5</option><option>10</option><option>30</option></select><button class="jp">+</button><button class="stp">Stop</button></div>
+<div class="row"><button class="en">Engedélyez</button><button class="zero">Nulla</button><button class="learn">Tanítás</button></div>
+<div class="row"><button class="jm">−</button><select class="step"><option>1</option><option selected>5</option><option>10</option><option>30</option></select><button class="jp">+</button><button class="stp">Állj</button></div>
 <details><summary class="mut">Beállítások</summary><div class="g">
 <span class="mut">Áttétel</span><input class="g1" type="number" step="0.001">
 <span class="mut">Irány fordítva</span><input class="inv" type="checkbox">
 <span class="mut">Min (°)</span><input class="mn" type="number" step="0.1">
 <span class="mut">Max (°)</span><input class="mx" type="number" step="0.1">
-<span class="mut">Max RPM (motor)</span><input class="rp" type="number">
+<span class="mut">Max fordulat (motor, ford/perc)</span><input class="rp" type="number">
 <span class="mut">Gyorsulás (0-255)</span><input class="ac" type="number"></div>
 <div class="row"><button class="apply" hidden>Tanított határ (3° ráhagyás)</button><button class="save pri">Mentés</button></div></details>`;
     box.appendChild(d);
@@ -380,26 +464,29 @@ function onCfg(m){
 }
 function onStatus(m){
   setMode(!!m.mode);armed=!!m.armed;
-  const b=$('#arm');b.textContent='ARM: '+(armed?'be':'ki');b.className=armed?'on':'';
+  const b=$('#arm');b.textContent='Mozgásengedély (ARM): '+(armed?'be':'ki');b.className=armed?'on':'';
   $('#seqinfo').textContent=m.seq&&m.seq.n>0?`· szekvencia: ${m.seq.i}/${m.seq.n}`:'';
   let on=0,rf=0;
+  WZ.ax=m.axes;
   m.axes.forEach((a,i)=>{
     ang[i]=virt?a.v:a.d;if(a.on)on++;if(a.on&&a.rf)rf++;
     const r=rows[i];if(r&&drag!==i){r.s.value=ang[i];r.v.textContent=ang[i].toFixed(1)+'°'}
+    if(r){const dm=Math.min(ang[i]-r.min,r.max-ang[i]);r.v.className='val'+(dm<=0.5?' lim2':dm<=3?' near':'')}
     const c=cards[i];if(!c)return;
     c.dot.className='dot'+(a.on?' on':'');c.a.textContent=a.d.toFixed(2);
-    c.st.textContent=a.on?(SN[a.s]||a.s)+(a.en?'':' · letiltva')+(a.rf||virt?'':' · nincs ref.'):'offline';
-    c.enOn=!!a.en;c.en.textContent=a.en?'Disable':'Enable';c.en.className='en'+(a.en?' on':'');
+    c.st.textContent=a.on?(SN[a.s]||a.s)+(a.en?'':' · letiltva')+(a.rf||virt?'':' · nincs ref.'):'nem elérhető';
+    c.enOn=!!a.en;c.en.textContent=a.en?'Letilt':'Engedélyez';c.en.className='en'+(a.en?' on':'');
     c.learning=m.learn.id===a.id;c.learn.className='learn'+(c.learning?' on':'');
     c.learn.textContent=c.learning?'Tanítás vége':'Tanítás';
     if(c.learning)c.lr.textContent=`tanítás: min ${m.learn.min.toFixed(1)}° max ${m.learn.max.toFixed(1)}°`;
   });
   if(m.gr)onGrip(m.gr);
   if(m.tcp)setTcp(m.tcp);drawArm();
-  $('#robot').textContent=`Robot: ${on}/${m.axes.length} online`;$('#robot').className='pill'+(on?' ok':' bad');
-  const rc=$('#refchip');rc.textContent=`Ref: ${rf}/${on}`;rc.className='pill'+(on&&rf===on?' ok':' bad');
+  $('#robot').textContent=`Robot: ${on}/${m.axes.length} elérhető`;$('#robot').className='pill'+(on?' ok':' bad');
+  if($('#wiz').open)wizRender();
+  const rc=$('#refchip');rc.textContent=`Referencia: ${rf}/${on}`;rc.className='pill'+(on&&rf===on?' ok':' bad');
 }
-function onLearned(m){learned[m.id]=m;const c=cards[m.id-1];if(!c)return;c.apply.hidden=false;
+function onLearned(m){learned[m.id]=m;if($('#wiz').open)wizRender();const c=cards[m.id-1];if(!c)return;c.apply.hidden=false;
   c.lr.textContent=`tanított: ${m.min.toFixed(1)}° … ${m.max.toFixed(1)}° (alkalmazás a Beállításoknál)`}
 function onNet(m){$('#net').textContent=`${m.mode} ${m.ip}`;$('#netinfo').textContent=`Mód: ${m.mode} · SSID: ${m.ssid} · IP: ${m.ip}`}
 /* ---- mentett adatok (pozíciók, szekvenciák) ---- */
@@ -416,6 +503,32 @@ async function saveData(k){
   try{const r=await fetch('/data/'+k,{method:'POST',body:k==='positions'?posText():seqText()});if(!r.ok)log('Mentési hiba: '+await r.text())}
   catch(e){log('Mentési hiba')}
 }
+function movePos(i,dir){
+  const f=positions[i].folder;let j=i+dir;
+  while(j>=0&&j<positions.length&&positions[j].folder!==f)j+=dir;
+  if(j<0||j>=positions.length)return;
+  [positions[i],positions[j]]=[positions[j],positions[i]];saveData('positions');renderPos();if(editing)renderEd();
+}
+function renamePos(i){
+  const p=positions[i],n=clean(prompt('Új név a pozíciónak:',p.name)||'');
+  if(!n||n===p.name)return;
+  if(positions.some(q=>q.name===n)){alert('Már van ilyen nevű pozíció.');return}
+  const old=p.name;p.name=n;
+  seqs.forEach(s=>s.steps.forEach(t=>{if(t.pos===old)t.pos=n}));
+  if(editing)editing.steps.forEach(t=>{if(t.pos===old)t.pos=n});
+  saveData('positions');saveData('sequences');renderPos();renderSeq();if(editing)renderEd();
+}
+function folderPos(i){
+  const p=positions[i],f=prompt('Mappa neve (üresen: nincs mappa):',p.folder);
+  if(f===null)return;p.folder=clean(f);saveData('positions');renderPos();
+}
+function updatePos(i){
+  const p=positions[i];
+  if(ang.length!==p.a.length){alert('Még nincs szögadat.');return}
+  if(!confirm('Felülírod a(z) '+p.name+' pozíciót a kar jelenlegi állásával?'))return;
+  p.a=ang.map(x=>+x.toFixed(2));if($('#pgrip').checked&&grNow!=null)p.g=grNow;
+  saveData('positions');renderPos();
+}
 function renderPos(){
   const box=$('#plist'),dl=$('#folders');box.innerHTML='';dl.innerHTML='';
   const groups={};positions.forEach((p,i)=>{(groups[p.folder]=groups[p.folder]||[]).push(i)});
@@ -424,9 +537,14 @@ function renderPos(){
     if(f){const o=document.createElement('option');o.value=f;dl.appendChild(o)}
     groups[f].forEach(i=>{const p=positions[i],r=el('div',null,'prow');
       r.appendChild(el('span',p.name,'pn'));r.appendChild(el('span',p.a.map(x=>x.toFixed(0)).join('  ')+(p.g!=null?'  ·  markoló '+p.g+'%':''),'mut pa'));
-      const g=el('button','Go','pri');g.onclick=()=>{send(`movej ${p.a.join(' ')} ${gspeed()}`);if(p.g!=null)grSend(p.g)};
-      const d=el('button','Töröl');d.onclick=()=>{if(confirm('Törlöd: '+p.name+'?')){positions.splice(i,1);saveData('positions');renderPos();if(editing)renderEd()}};
-      r.append(g,d);box.appendChild(r)});
+      const g=el('button','Go','pri sm');g.onclick=()=>{send(`movej ${p.a.join(' ')} ${gspeed()}`);if(p.g!=null)grSend(p.g)};
+      const up=el('button','↑','sm up');up.title='Feljebb';up.onclick=()=>movePos(i,-1);
+      const dn=el('button','↓','sm dn');dn.title='Lejjebb';dn.onclick=()=>movePos(i,1);
+      const rn=el('button','Átnevez','sm rn');rn.onclick=()=>renamePos(i);
+      const fo=el('button','Mappa','sm fo');fo.onclick=()=>folderPos(i);
+      const up2=el('button','Frissít','sm upd');up2.title='Felülírás a jelenlegi állással';up2.onclick=()=>updatePos(i);
+      const d=el('button','Töröl','sm');d.onclick=()=>{if(confirm('Törlöd: '+p.name+'?')){positions.splice(i,1);saveData('positions');renderPos();if(editing)renderEd()}};
+      r.append(g,up,dn,rn,fo,up2,d);box.appendChild(r)});
   });
   if(!positions.length)box.appendChild(el('div','Még nincs mentett pozíció. Állítsd be a kart, és mentsd el.','mut'));
 }
@@ -442,11 +560,13 @@ function renderSeq(){
   const box=$('#slist');box.innerHTML='';
   seqs.forEach((s,i)=>{const r=el('div',null,'prow');
     r.appendChild(el('span',s.name,'pn'));r.appendChild(el('span',s.steps.length+' lépés','mut pa'));
-    const run=el('button','Futtat','pri');run.onclick=()=>send('seq run '+s.name);
-    const lp=el('button','Ismétel');lp.onclick=()=>send('seq loop '+s.name);
-    const ed=el('button','Szerk.');ed.onclick=()=>openEd(i);
-    const de=el('button','Töröl');de.onclick=()=>{if(confirm('Törlöd: '+s.name+'?')){seqs.splice(i,1);saveData('sequences');renderSeq()}};
-    r.append(run,lp,ed,de);box.appendChild(r)});
+    const run=el('button','Futtat','pri sm');run.onclick=()=>send('seq run '+s.name);
+    const lp=el('button','Ismétel','sm');lp.onclick=()=>send('seq loop '+s.name);
+    const up=el('button','↑','sm sup');up.title='Feljebb';up.onclick=()=>{if(i>0){[seqs[i-1],seqs[i]]=[seqs[i],seqs[i-1]];saveData('sequences');renderSeq()}};
+    const dn=el('button','↓','sm sdn');dn.title='Lejjebb';dn.onclick=()=>{if(i<seqs.length-1){[seqs[i+1],seqs[i]]=[seqs[i],seqs[i+1]];saveData('sequences');renderSeq()}};
+    const ed=el('button','Szerkeszt / átnevez','sm');ed.onclick=()=>openEd(i);
+    const de=el('button','Töröl','sm');de.onclick=()=>{if(confirm('Törlöd: '+s.name+'?')){seqs.splice(i,1);saveData('sequences');renderSeq()}};
+    r.append(run,lp,up,dn,ed,de);box.appendChild(r)});
   if(!seqs.length)box.appendChild(el('div','Még nincs szekvencia. Előbb legalább 2 pozíciót ments el.','mut'));
 }
 function openEd(i){editing=i>=0?JSON.parse(JSON.stringify(seqs[i])):{name:'',steps:[]};editing.idx=i;renderEd()}
@@ -458,8 +578,11 @@ function renderEd(){
     const r=el('div',null,'row'),sel=document.createElement('select');sel.className='wsel';
     positions.forEach(p=>{const o=document.createElement('option');o.value=o.textContent=p.name;if(p.name===st.pos)o.selected=true;sel.appendChild(o)});
     sel.onchange=()=>{st.pos=sel.value};
-    const x=el('button','✕');x.onclick=()=>{editing.steps.splice(k,1);renderEd()};
-    r.append(sel,numIn(st.dps,v=>st.dps=v,1,360),el('span','°/s','mut'),numIn(st.pause,v=>st.pause=v,0,60000),el('span','ms','mut'),x);
+    const x=el('button','✕','sm');x.title='Lépés törlése';x.onclick=()=>{editing.steps.splice(k,1);renderEd()};
+    const u=el('button','↑','sm stu');u.title='Feljebb';u.onclick=()=>{if(k>0){[editing.steps[k-1],editing.steps[k]]=[editing.steps[k],editing.steps[k-1]];renderEd()}};
+    const dn=el('button','↓','sm std');dn.title='Lejjebb';dn.onclick=()=>{if(k<editing.steps.length-1){[editing.steps[k+1],editing.steps[k]]=[editing.steps[k],editing.steps[k+1]];renderEd()}};
+    const cp=el('button','⧉','sm stc');cp.title='Lépés másolása';cp.onclick=()=>{if(editing.steps.length<16){editing.steps.splice(k+1,0,{...st});renderEd()}};
+    r.append(sel,numIn(st.dps,v=>st.dps=v,1,360),el('span','°/s','mut'),numIn(st.pause,v=>st.pause=v,0,60000),el('span','ms','mut'),u,dn,cp,x);
     box.appendChild(r);
   });
 }
@@ -478,7 +601,11 @@ $('#ssave').onclick=()=>{
   for(const t of editing.steps){if(!positions.some(p=>p.name===t.pos)){alert('Ismeretlen pozíció: '+t.pos);return}
     if(!(t.dps>=1&&t.dps<=360)||!(t.pause>=0&&t.pause<=60000)){alert('Érvénytelen sebesség vagy szünet.');return}}
   const s={name:n,steps:editing.steps.map(t=>({pos:t.pos,dps:t.dps,pause:Math.round(t.pause)}))};
-  const i=seqs.findIndex(q=>q.name===n);if(i>=0)seqs[i]=s;else seqs.push(s);
+  const i=seqs.findIndex(q=>q.name===n);
+  if(editing.idx>=0&&seqs[editing.idx]&&seqs[editing.idx].name!==n){  /* átnevezés: ugyanazon a helyen marad */
+    if(i>=0){alert('Már van ilyen nevű szekvencia.');return}
+    seqs[editing.idx]=s;
+  }else if(i>=0)seqs[i]=s;else seqs.push(s);
   saveData('sequences');renderSeq();editing=null;$('#sed').hidden=true;
 };
 $('#sstop').onclick=()=>send('seq stop');
@@ -488,13 +615,14 @@ $('#wsave').onclick=()=>{const s=$('#ssid').value.trim();if(!s)return;send(`wifi
 const GF={1:'mozog',2:'tárgy megfogva',4:'TÚLÁRAM',8:'elengedve',16:'nincs áramérzékelő'};
 let grNow=null;
 function onGrip(g){
-  grNow=g.on?g.t:null;
+  grNow=(g.on||g.sim)?g.t:null;
+  const ch=$('#grchip');ch.textContent='Markoló: '+(g.on?'elérhető':'nem elérhető');ch.className='pill'+(g.on?' ok':' bad');
   const st=$('#grst');
-  if(!g.on){st.textContent='offline';st.className='pill bad';$('#grma').textContent='';return}
+  if(!g.on&&!g.sim){st.textContent='nem elérhető';st.className='pill bad';$('#grma').textContent='';return}
   const t=[1,2,4,8,16].filter(b=>g.f&b).map(b=>GF[b]);
-  st.textContent=(t.length?t.join(', '):'nyugalom')+' · '+g.p+'%';
+  st.textContent=(t.length?t.join(', '):'nyugalom')+' · '+g.p+'%'+(g.sim?' · szimuláció'+(g.on?'':' (a valódi nem elérhető)'):'');
   st.className='pill'+((g.f&4)?' bad':(g.f&2)?' ok':'');
-  $('#grma').textContent=g.ma+' mA';
+  $('#grma').textContent=g.sim?'':g.ma+' mA';
   if(document.activeElement!==$('#grp')){$('#grp').value=g.t;$('#grv').textContent=g.t+'%'}
 }
 const grSend=v=>send(`grip ${v} ${Math.max(1,Math.min(255,+$('#grsp').value||80))} ${Math.max(1,Math.min(3000,+$('#grlim').value||450))}`);
