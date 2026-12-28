@@ -171,6 +171,27 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
     out.cmd = Cmd::JOGL;
     return true;
   }
+  if (eq(c, "grip")) {
+    if (argc < 2 || argc > 4) { err = "grip <0-100|open|close> [%/s] [mA] | grip stop | grip release"; return false; }
+    if (eq(argv[1], "release")) { if (argc != 2) { err = "grip release"; return false; } out.flag = 1; out.cmd = Cmd::GRIP; return true; }
+    if (eq(argv[1], "stop")) { if (argc != 2) { err = "grip stop"; return false; } out.flag = 2; out.cmd = Cmd::GRIP; return true; }
+    if (eq(argv[1], "open")) out.value = 100;
+    else if (eq(argv[1], "close")) out.value = 0;
+    else if (!toF(argv[1], out.value) || out.value < 0 || out.value > 100) { err = "a nyitas 0 (zart) .. 100 (nyitott)"; return false; }
+    if (argc >= 3 && (!toF(argv[2], out.speed) || out.speed < 1 || out.speed > 255)) { err = "a sebesseg 1-255 %/s"; return false; }
+    if (argc == 4 && (!toF(argv[3], out.angles[0]) || out.angles[0] < 1 || out.angles[0] > 3000)) { err = "az aramkorlat 1-3000 mA"; return false; }
+    out.cmd = Cmd::GRIP;
+    return true;
+  }
+  if (eq(c, "gripcfg")) {
+    if (argc != 3 || !toF(argv[1], out.angles[0]) || !toF(argv[2], out.angles[1]) || out.angles[0] < 500 ||
+        out.angles[0] > 2500 || out.angles[1] < 500 || out.angles[1] > 2500) {
+      err = "gripcfg <us nyitott> <us zart> (500-2500)";
+      return false;
+    }
+    out.cmd = Cmd::GRIPCFG;
+    return true;
+  }
   if (eq(c, "arm")) {
     if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "arm 0|1"; return false; }
     out.cmd = Cmd::ARM;

@@ -30,6 +30,7 @@ A `COM5` helyére a saját portod kerül. Ha a kiegészítőből fordítasz, má
 | `firmware/can_test` | 1 motor nyers lekérdezése |
 | `firmware/axis_test` | 1-6 tengely: nullázás, mozgás határokkal, leállítás (soros) |
 | `firmware/brain` | **A fő program:** WiFi + weboldal + soros konzol, konfiguráció flash-ben, OTA |
+| `firmware/gripper` | Gripper csomópont (ESP32-C3, CAN ID 10): servo + áramfigyelés, lásd `docs/gripper.md` |
 
 ## PC-s teszt
     sh tests/run.sh

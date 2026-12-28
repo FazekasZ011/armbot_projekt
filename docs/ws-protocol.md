@@ -11,6 +11,9 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 | `sync` | virtuális szögek := fizikai szögek (csak a referenciázott, online ízületeken) |
 | `home [fok/s]` | minden ízület a 0°-ra (szinkronizáltan) |
 | `movej <a1>..<aN> [fok/s]` | minden ízület a megadott szögre, egyszerre érkeznek meg |
+| `grip <0-100\|open\|close> [%/s] [mA]` | markoló mozgatása (0 zárt, 100 nyitott). Physical módban ARM kell. Zárás közben az áramkorláton (mA, alap 450) túl megállt = tárgy |
+| `grip stop` / `grip release` | a markoló megáll és tart / elengedi a servót (ARM nélkül is) |
+| `gripcfg <us nyitott> <us zárt>` | a markoló végállásai (µs, 500-2500), a csomóponton mentve; csak Physical módban |
 | `movel <x> <y> <z> <rx> <ry> <rz> [mm/s]` | egyenes vonalú TCP-mozgás a megadott pózra (mm, fok; alap 50 mm/s). Az Euler-szögek R = Rz·Ry·Rx szerint. Indulás előtt a teljes pálya ellenőrzött |
 | `jogl <x\|y\|z\|rx\|ry\|rz> <mm\|fok> [mm/s]` | a TCP relatív elmozdítása a talp (világ) tengelyei szerint; rx/ry/rz a talp tengelye körüli forgatás. Mozgás közben a végpontot tolja tovább |
 | `seq run\|loop <név>` | mentett szekvencia futtatása (egyszer / ismétlődően) |
@@ -33,6 +36,7 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 ## Események (JSON, WebSocket)
 - `{"t":"st","mode":0|1,"armed":0|1,"cl":<kliensek>,"seq":{"i":<lépés>,"n":<lépésszám>},"learn":{...},"axes":[{"id","on","en","s","d","v"}]}`, 10 Hz.
   `mode` 1 = virtual, `on` online, `en` enable, `s` MKS futási állapot (1 = áll), `d` fizikai ízületi szög, `v` virtuális szög (fokban), `rf` 1 = referenciázott.
+  `gr`: markoló `{on, p, t, ma, f}`: online, nyitás %, cél %, áram mA, flagek (1 mozog, 2 tárgy, 4 túláram, 8 elengedve, 16 nincs áramérzékelő). Virtual módban szimulált.
 - Az állapotüzenet `tcp` mezője: `[x,y,z,rx,ry,rz]` mm és fok (az aktív mód szögeiből).
 - `{"t":"kin","ax":[...],"r0":[..9..],"p0":[..],"draw":[{"p":[..],"k":..}]}`: kinematikai modell (a `cfg?` válasza része), lásd `docs/kinematics.md`.
 - `{"t":"cfg","axes":[{"id","gear","inv","min","max","rpm","acc"}]}`

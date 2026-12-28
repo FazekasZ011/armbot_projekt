@@ -87,6 +87,16 @@ details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 <div class="xyz" id="lpos"></div>
 <div class="row"><button id="lcur">Aktuális</button><button id="lgo" class="pri">Move to position</button></div>
 <div class="mut">A pálya az indulás előtt végig ellenőrzött: ha nem érhető el vagy szingularitáson megy át, nem indul el. Forgatás a talp tengelyei körül.</div></section>
+<section class="card"><h2>Markoló <span class="pill" id="grst">-</span></h2>
+<input type="range" id="grp" min="0" max="100" value="100"><div class="row"><span class="mut">zárt</span><b id="grv">100%</b><span class="mut">nyitott</span><span class="mut" id="grma"></span></div>
+<div class="row"><button id="gropen">Nyit</button><button id="grclose">Zár</button><button id="grstop">Megáll</button><button id="grrel">Elenged</button></div>
+<div class="row"><span class="mut">sebesség</span><input id="grsp" type="number" min="1" max="255" value="80"><span class="mut">%/s</span>
+<span class="mut">tárgy-érzékelés</span><input id="grlim" type="number" min="1" max="3000" value="450"><span class="mut">mA</span></div>
+<details><summary>Végállások beállítása</summary>
+<div class="row"><span class="mut">nyitott</span><input id="grus0" type="number" min="500" max="2500" value="1900"><span class="mut">µs</span>
+<span class="mut">zárt</span><input id="grus1" type="number" min="500" max="2500" value="1100"><span class="mut">µs</span><button id="grcfg">Mentés a markolóba</button></div>
+<div class="mut">Physical módban, ARM nélkül is. Óvatosan, kis lépésekkel keresd meg a mechanikus végállást: a servo ne feszüljön az ütközőnek.</div></details>
+<div class="mut">Zárás közben, ha az áram a korlát fölé megy és ott marad, a markoló megáll és tartja a tárgyat. Zárás/nyitás Physical módban ARM-hoz kötött.</div></section>
 <section class="card"><h2>Joint angles <span class="mut" id="seqinfo"></span></h2>
 <div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span></div>
 <div id="rows"></div></section>
@@ -159,7 +169,7 @@ function fkPose(q){
 const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function parts(){
   const z2=kin.ax[1].p[2],z3=kin.ax[2].p[2],z4=kin.ax[3].p[2],y5=kin.ax[4].p[1],z6=kin.ax[5].p[2],ty=kin.p0[1];
-  const O='#ec6a2f',D='#3b3b40',G='#6a6a72',K='#26262a';
+  const O='#17b8d1',D='#3b3b40',G='#6a6a72',K='#26262a';
   return[
    {k:0,c:D,a:[0,0,0],b:[0,0,12],r:64},{k:0,c:G,a:[0,0,12],b:[0,0,70],r:46},
    {k:1,c:O,a:[0,0,70],b:[0,0,z2],r:40},{k:1,c:D,a:[0,-50,z2],b:[0,50,z2],r:44},
@@ -195,7 +205,7 @@ const FS='precision mediump float;varying vec3 vN;uniform vec3 uC;uniform float 
  'float d=max(dot(n,L1),0.)*.8+max(dot(n,L2),0.)*.35+max(dot(n,L3),0.)*.2;'+
  'vec3 H=normalize(L1+vec3(0.,0.,1.));float s=pow(max(dot(n,H),0.),uSpec)*.6;float rim=pow(1.-n.z,3.)*.3;'+
  'gl_FragColor=vec4(uC*(.25+.2*(.5+.5*n.y)+d)+vec3(s+rim),1.);}';
-const MCOL=[[.10,.10,.11,60],[.93,.30,.05,30],[.26,.26,.28,40]];
+const MCOL=[[.10,.10,.11,60],[.0,.72,.82,30],[.26,.26,.28,40]];
 function glInit(){
   try{
     const c=$('#gl'),g=c.getContext&&c.getContext('webgl',{antialias:true,alpha:false});
@@ -384,6 +394,7 @@ function onStatus(m){
     c.learn.textContent=c.learning?'Tanítás vége':'Tanítás';
     if(c.learning)c.lr.textContent=`tanítás: min ${m.learn.min.toFixed(1)}° max ${m.learn.max.toFixed(1)}°`;
   });
+  if(m.gr)onGrip(m.gr);
   if(m.tcp)setTcp(m.tcp);drawArm();
   $('#robot').textContent=`Robot: ${on}/${m.axes.length} online`;$('#robot').className='pill'+(on?' ok':' bad');
   const rc=$('#refchip');rc.textContent=`Ref: ${rf}/${on}`;rc.className='pill'+(on&&rf===on?' ok':' bad');
@@ -473,6 +484,26 @@ $('#ssave').onclick=()=>{
 $('#sstop').onclick=()=>send('seq stop');
 /* ---- WiFi, firmware ---- */
 $('#wsave').onclick=()=>{const s=$('#ssid').value.trim();if(!s)return;send(`wifi ${s}|${$('#wpass').value}`)};
+/* ---- markoló ---- */
+const GF={1:'mozog',2:'tárgy megfogva',4:'TÚLÁRAM',8:'elengedve',16:'nincs áramérzékelő'};
+function onGrip(g){
+  const st=$('#grst');
+  if(!g.on){st.textContent='offline';st.className='pill bad';$('#grma').textContent='';return}
+  const t=[1,2,4,8,16].filter(b=>g.f&b).map(b=>GF[b]);
+  st.textContent=(t.length?t.join(', '):'nyugalom')+' · '+g.p+'%';
+  st.className='pill'+((g.f&4)?' bad':(g.f&2)?' ok':'');
+  $('#grma').textContent=g.ma+' mA';
+  if(document.activeElement!==$('#grp')){$('#grp').value=g.t;$('#grv').textContent=g.t+'%'}
+}
+const grSend=v=>send(`grip ${v} ${Math.max(1,Math.min(255,+$('#grsp').value||80))} ${Math.max(1,Math.min(3000,+$('#grlim').value||450))}`);
+$('#grp').oninput=()=>{$('#grv').textContent=$('#grp').value+'%'};
+$('#grp').onchange=()=>grSend($('#grp').value);
+$('#gropen').onclick=()=>{$('#grp').value=100;$('#grv').textContent='100%';grSend(100)};
+$('#grclose').onclick=()=>{$('#grp').value=0;$('#grv').textContent='0%';grSend(0)};
+$('#grstop').onclick=()=>send('grip stop');
+$('#grrel').onclick=()=>send('grip release');
+$('#grcfg').onclick=()=>{const a=+$('#grus0').value,b=+$('#grus1').value;
+  if(!(a>=500&&a<=2500&&b>=500&&b<=2500)){alert('A végállás 500-2500 µs között legyen.');return}send(`gripcfg ${a} ${b}`)};
 /* ---- derékszögű mozgás ---- */
 let lastTcp=null;
 const lspeed=()=>Math.min(500,Math.max(1,+$('#lsp').value||50));
@@ -491,10 +522,13 @@ $('#lgo').onclick=()=>{
   if(v.some(x=>x===''||!isFinite(+x))){alert('Töltsd ki mind a 6 értéket (az Aktuális gomb kitölti).');return}
   send(`movel ${v.map(Number).join(' ')} ${lspeed()}`);
 };
+/* a lenyíló és szám mezők a választás/Enter után elengedik a fókuszt, hogy a billentyűk tovább működjenek */
+document.querySelectorAll('select').forEach(s=>s.addEventListener('change',()=>s.blur()));
+document.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')i.blur()}));
 const JK={w:['y',1],s:['y',-1],a:['x',-1],d:['x',1],e:['z',1],q:['z',-1],r:['rz',1],f:['rz',-1]};
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){send('estop');return}
-  const t=e.target;if(t&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)&&t.type!=='range'&&t.type!=='checkbox')return;
+  const t=e.target;if(t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|number|password|search|email|url|tel)$/.test(t.type))))return;
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('#lkeys').checked)return;
   const k=JK[(e.key||'').toLowerCase()];if(k){e.preventDefault();jogl(k[0],k[1])}
 });

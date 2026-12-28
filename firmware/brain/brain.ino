@@ -1,8 +1,9 @@
-// v0.6.3 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.10.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
 #include <cmd_parser.h>
+#include <gripper_protocol.h>
 #include <json_out.h>
 #include <kinematics.h>
 #include <linear_path.h>
@@ -30,6 +31,17 @@ struct AxisState {
 };
 static AxisState S[NUM_AXES];
 static bool refd[NUM_AXES];  // referenciázott: a nullpont ismert (bekapcsolás után mindig hamis)
+
+// Gripper (CAN ID 10, külön csomópont). Virtual módban helyben szimulálva.
+struct GripState {
+  bool online = false;
+  grip::Status st;
+  uint8_t fails = 0;
+  uint32_t nextTry = 0;
+  uint8_t lastFlags = 0;
+};
+static GripState G;
+static float vgPos = 100, vgTgt = 100, vgSpd = 80;  // virtuális markoló: nyitás %, cél, sebesség (%/s)
 
 static bool virt = true;  // indulás: virtuális mód
 static float vdeg[NUM_AXES], vtgt[NUM_AXES], vspd[NUM_AXES];  // virtuális szög, cél, sebesség (fok/s)
@@ -110,6 +122,7 @@ static void stopAllVirtual() {
 static void estopAll() {
   bus.send(mks::makeFrame(0, mks::EMERGENCY_STOP));  // broadcast, nincs válasz
   stopAllVirtual();
+  vgTgt = vgPos;
   armed = false;
 }
 
@@ -433,6 +446,84 @@ static void simStep(uint32_t now) {
     if (fabsf(d) <= step) vdeg[i] = vtgt[i];
     else vdeg[i] += d > 0 ? step : -step;
   }
+  const float gd = vgTgt - vgPos, gs = vgSpd * dt;
+  if (fabsf(gd) <= gs) vgPos = vgTgt;
+  else vgPos += gd > 0 ? gs : -gs;
+}
+
+static bool gripRequest(const mks::Frame &req, grip::Status &out) {
+  if (req.len == 0) return false;
+  bus.flush();
+  if (!bus.send(req)) return false;
+  const uint32_t t0 = millis();
+  while (millis() - t0 < 30) {
+    mks::Frame f;
+    if (!bus.receive(f, 5)) continue;
+    if (grip::parseStatus(f, out)) return true;
+  }
+  return false;
+}
+
+static void gripNotify(uint8_t flags) {
+  const uint8_t ch = flags ^ G.lastFlags;
+  if ((ch & grip::F_OBJECT) && (flags & grip::F_OBJECT)) say("Gripper: targy erzekelve, tartja.");
+  if ((ch & grip::F_FAULT) && (flags & grip::F_FAULT)) say("Gripper: TULARAM, a servo elengedve.");
+  if ((ch & grip::F_NOSENSOR) && (flags & grip::F_NOSENSOR)) say("Gripper: az aramerzekelo (INA219) nem valaszol.");
+  G.lastFlags = flags;
+}
+
+static void pollGripper(uint32_t now) {
+  if (virt) return;
+  if (!G.online && now < G.nextTry) return;
+  grip::Status s;
+  if (!gripRequest(grip::makeStatusReq(), s)) {
+    if (!G.online) G.nextTry = now + 2000;
+    else if (++G.fails >= 3) {
+      G.online = false;
+      G.nextTry = now + 2000;
+      say("Gripper offline.");
+    }
+    return;
+  }
+  if (!G.online) {
+    G.lastFlags = s.flags;
+    say("Gripper online.");
+  }
+  G.online = true;
+  G.fails = 0;
+  G.st = s;
+  gripNotify(s.flags);
+}
+
+static void doGrip(const Command &c) {
+  if (virt) {
+    if (c.flag == 0) {
+      vgTgt = c.value;
+      vgSpd = c.speed > 0 ? c.speed : 80.0f;
+    } else {
+      vgTgt = vgPos;
+    }
+    return;
+  }
+  if (c.flag == 0 && !armed) {
+    say("Nincs engedelyezve a mozgas (ARM).");
+    return;
+  }
+  if (!G.online) {
+    say("Gripper offline.");
+    return;
+  }
+  mks::Frame fr;
+  if (c.flag == 1) fr = grip::makeRelease();
+  else if (c.flag == 2) fr = grip::makeStop();
+  else fr = grip::makeMove(static_cast<uint8_t>(c.value + 0.5f), static_cast<uint8_t>(c.speed), static_cast<uint16_t>(c.angles[0]));
+  grip::Status s;
+  if (gripRequest(fr, s)) {
+    G.st = s;
+    gripNotify(s.flags);
+  } else {
+    say("Gripper nem valaszol.");
+  }
 }
 
 static bool physicalOnly(const char *what) {
@@ -582,6 +673,18 @@ static void execute(const Command &c, bool fromWs) {
       linBegin(g, c.speed);
       break;
     }
+    case Cmd::GRIP:
+      doGrip(c);
+      break;
+    case Cmd::GRIPCFG: {
+      if (physicalOnly("gripcfg")) break;
+      if (!G.online) { say("Gripper offline."); break; }
+      grip::Status s;
+      if (gripRequest(grip::makeSetup(static_cast<uint16_t>(c.angles[0]), static_cast<uint16_t>(c.angles[1])), s))
+        say("Gripper: nyitott %.0f us, zart %.0f us (elmentve a csomoponton).", c.angles[0], c.angles[1]);
+      else say("Gripper nem valaszol.");
+      break;
+    }
     case Cmd::SEQ_RUN:
       linHalt("szekvencia");
       seqStart(c.name, c.flag == 1);
@@ -636,6 +739,7 @@ static void execute(const Command &c, bool fromWs) {
       say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [dps] | sync | ping");
       say("move j fok [dps] | jog j fok [dps] | movej a1..aN [dps] | seq run|loop <nev> | seq stop");
       say("movel x y z rx ry rz [mm/s] | jogl x|y|z|rx|ry|rz mm|fok [mm/s]");
+      say("grip <0-100|open|close> [%/s] [mA] | grip stop | grip release | gripcfg <us nyitott> <us zart>");
       say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j attetel inv min max rpm acc | wifi ssid|jelszo | wifi? | reboot");
       break;
   }
@@ -699,10 +803,14 @@ static void broadcastStatus() {
   kin::Pose tp;
   kin::forward(q, tp);
   const float tcp[6] = {tp.x, tp.y, tp.z, tp.rx, tp.ry, tp.rz};
-  char b[1100];
+  GripSnap gs;
+  if (virt) gs = GripSnap{true, static_cast<uint8_t>(vgPos + 0.5f), static_cast<uint8_t>(vgTgt + 0.5f), 0,
+                          static_cast<uint8_t>(fabsf(vgTgt - vgPos) > 0.01f ? grip::F_MOVING : 0)};
+  else gs = GripSnap{G.online, G.st.pos, G.st.target, G.st.mA, G.st.flags};
+  char b[1250];
   const int step = seqPhase == SeqPhase::IDLE ? 0 : seqIdx + 1;
   if (buildStatusJson(b, sizeof b, snaps, NUM_AXES, armed, virt, webClients(), learnJoint >= 0 ? learnJoint + 1 : 0,
-                      lMin, lMax, step, seqPhase == SeqPhase::IDLE ? 0 : seqN, tcp))
+                      lMin, lMax, step, seqPhase == SeqPhase::IDLE ? 0 : seqN, tcp, &gs))
     webBroadcast(b);
 }
 
@@ -759,6 +867,7 @@ void loop() {
   if (!webOtaActive() && now - lastPoll >= STATUS_PERIOD_MS) {
     lastPoll = now;
     pollAxes(now);
+    pollGripper(now);
     broadcastStatus();
   }
 

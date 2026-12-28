@@ -56,13 +56,17 @@ size_t jsonEscape(char *dst, size_t cap, const char *src) {
 
 size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, bool virtualMode,
                        size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount,
-                       const float *tcp) {
+                       const float *tcp, const GripSnap *grip) {
   Out o{dst, cap, 0, true};
   app(o, "{\"t\":\"st\",\"mode\":%d,\"armed\":%d,\"cl\":%u,\"seq\":{\"i\":%d,\"n\":%d},"
          "\"learn\":{\"id\":%d,\"min\":%.2f,\"max\":%.2f},"
-         "\"tcp\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f],\"axes\":[",
+         "\"tcp\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f],",
       virtualMode ? 1 : 0, armed ? 1 : 0, static_cast<unsigned>(clients), seqStep, seqCount, learnId, learnMin,
       learnMax, tcp[0], tcp[1], tcp[2], tcp[3], tcp[4], tcp[5]);
+  if (grip)
+    app(o, "\"gr\":{\"on\":%d,\"p\":%u,\"t\":%u,\"ma\":%u,\"f\":%u},", grip->online ? 1 : 0, grip->pos, grip->target,
+        grip->mA, grip->flags);
+  app(o, "\"axes\":[");
   for (size_t i = 0; i < n; i++)
     app(o, "%s{\"id\":%u,\"on\":%d,\"en\":%d,\"s\":%u,\"d\":%.2f,\"v\":%.2f,\"rf\":%d}", i ? "," : "", a[i].id,
         a[i].online ? 1 : 0, a[i].enabled ? 1 : 0, a[i].status, a[i].deg, a[i].virt, a[i].ref ? 1 : 0);

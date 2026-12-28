@@ -17,6 +17,10 @@ int main() {
                  "{\"id\":1,\"on\":1,\"en\":1,\"s\":1,\"d\":9.99,\"v\":5.50,\"rf\":1},"
                  "{\"id\":2,\"on\":0,\"en\":0,\"s\":0,\"d\":0.00,\"v\":0.00,\"rf\":0}]}"));
 
+  const GripSnap gs{true, 40, 0, 312, 3};
+  n = buildStatusJson(b, sizeof b, a, 2, true, true, 1, 0, 0.0f, 0.0f, 2, 5, tcp, &gs);
+  assert(n > 0 && strstr(b, "\"gr\":{\"on\":1,\"p\":40,\"t\":0,\"ma\":312,\"f\":3},\"axes\":["));
+
   char small[20];
   assert(buildStatusJson(small, sizeof small, a, 2, true, true, 1, 0, 0.0f, 0.0f, 0, 0, tcp) == 0);  // nem fér be
 

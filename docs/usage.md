@@ -30,3 +30,8 @@ A firmware addig nem enged fizikai mozgást, amíg az ízület nincs **referenci
 - Virtual módban nincs mozgás. Physical módban referencia **és** ARM kell.
 - Fizikai vészleállító mindig legyen kéznél (a STOP gomb és az Esc is vészstopot küld, de a tápbontás a biztos).
 - A kar letiltott (disable) vagy tápmentes ízületen leeshet: a mozgatás előtt és a letiltás előtt támaszd alá.
+
+## Markoló
+- A Markoló kártyán a csúszka 0 (zárt) és 100 (nyitott) között állít, elengedéskor indul a mozgás. Nyit/Zár gombok, Megáll (tart), Elenged (a servo nem tart).
+- Zárás közben, ha az áram a korlát fölé megy és ott marad, a markoló megáll és tartja a tárgyat ("tárgy megfogva"). A korlát mA-ben állítható.
+- Virtual módban a markoló szimulált. Physical módban a mozgás ARM-hoz kötött. Üzembe helyezés: `docs/gripper.md`.

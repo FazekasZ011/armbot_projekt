@@ -1,7 +1,16 @@
 # Változások
 
+## v0.10.0 (hardveren még nem tesztelt)
+- **Gripper csomópont** (`firmware/gripper`, ESP32-C3, CAN ID 10): MG90S servo, INA219 áramfigyelés, végállások a csomóponton mentve, soros tesztkonzol (`open`, `close`, `g`, `setup`)
+- Új CAN protokoll a griphez (`docs/can-protocol.md`), hardverfüggetlen vezérlő (`GripperCtl`) és protokoll-réteg PC-s tesztekkel
+- Tárgy-érzékelés (zárás közben áramkorlát miatti megállás, tartás) és túláram-védelem (servo elengedése)
+- Brain: `grip <0-100|open|close> [%/s] [mA]`, `grip stop`, `grip release`, `gripcfg <us nyitott> <us zárt>`; Virtual módban szimulált markoló; a vészstop broadcastja a markolót is megállítja
+- Weboldal: Markoló kártya (csúszka, Nyit/Zár/Megáll/Elenged, sebesség és áramkorlát, végállás-beállítás, állapotjelzés)
+- Az állapot-JSON új `gr` mezőt kapott; CI fordítja és feltölti a gripper binárist is
+
 ## v0.6.3 (hardveren még nem tesztelt)
-- Weboldal: valódi gyártói kinézet. A 3D nézet a STEP-ből készült hálót (kb. 56 ezer háromszög, sima árnyalás, fekete házak, narancs betétek) rajzolja saját, külső könyvtár nélküli WebGL renderelővel; telefonon és böngészőben is működik, hotspot módban is (nincs CDN)
+- Javítás: ha a lépésköz/sebesség mezőre kattintottál, a billentyűk (WASD/QE/RF) nem működtek, amíg máshová nem kattintottál. Most a választás után a mező elengedi a fókuszt, és lenyíló mellett is jogol a billentyű
+- Weboldal: valódi gyártói kinézet. A 3D nézet a STEP-ből készült hálót (kb. 56 ezer háromszög, sima árnyalás, fekete házak, cián betétek) rajzolja saját, külső könyvtár nélküli WebGL renderelővel; telefonon és böngészőben is működik, hotspot módban is (nincs CDN)
 - A háló gzip-elt fájl (`armold_mesh.bin.gz`, kb. 540 KB) az ESP LittleFS-én van (`/mesh.gz`), a weboldalról tölthető fel egyszer, firmware-frissítés után is megmarad. Nem része a firmware-nek és a repónak (gyártói geometria)
 - Új végpontok: `GET /mesh` (gzip), `POST /mesh` (feltöltés; üres törzs = törlés). Hálóbetöltés közben ~1-2 s-ra lassabb a vezérlő HTTP szál; fizikai mozgás közben ne nyiss új lapot (a watchdog biztonságosan megállítja a kart)
 - Háló nélkül, vagy ha nincs WebGL, a korábbi egyszerű rajz látszik

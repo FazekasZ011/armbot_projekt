@@ -103,5 +103,16 @@ int main() {
   longLine[299] = 0;
   assert(!parse(longLine, c, err));
 
+  // gripper
+  assert(parse("grip 40", c, err) && c.cmd == Cmd::GRIP && c.flag == 0 && fabsf(c.value - 40) < 1e-6f && c.speed == 0 && c.angles[0] == 0);
+  assert(parse("grip open", c, err) && c.value == 100 && parse("grip close", c, err) && c.value == 0);
+  assert(parse("grip 10 60 500", c, err) && c.speed == 60 && c.angles[0] == 500);
+  assert(parse("grip release", c, err) && c.flag == 1 && parse("grip stop", c, err) && c.flag == 2);
+  assert(!parse("grip 101", c, err) && !parse("grip -1", c, err) && !parse("grip", c, err));
+  assert(!parse("grip 10 0", c, err) && !parse("grip 10 300", c, err) && !parse("grip 10 50 0", c, err));
+  assert(!parse("grip release 5", c, err));
+  assert(parse("gripcfg 1950 1050", c, err) && c.cmd == Cmd::GRIPCFG && c.angles[0] == 1950 && c.angles[1] == 1050);
+  assert(!parse("gripcfg 300 1000", c, err) && !parse("gripcfg 1000", c, err));
+
   std::puts("OK");
 }

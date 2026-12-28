@@ -51,6 +51,19 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 online');
   assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#t'+i).textContent),['+0.0','+24.7','+605.0','-90.0','+0.0','+0.0']);
 
+  // markoló
+  feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:1,p:30,t:0,ma:312,f:3}});
+  assert(d.querySelector('#grst').textContent.includes('tárgy megfogva')&&d.querySelector('#grst').textContent.includes('30%')&&d.querySelector('#grma').textContent==='312 mA');
+  assert.strictEqual(d.querySelector('#grp').value,'0');
+  sent.length=0;d.querySelector('#grsp').value='60';d.querySelector('#grlim').value='500';click('#grclose');assert.strictEqual(sent.pop(),'grip 0 60 500');
+  click('#gropen');assert.strictEqual(sent.pop(),'grip 100 60 500');
+  d.querySelector('#grp').value='42';d.querySelector('#grp').dispatchEvent(new w.Event('change'));assert.strictEqual(sent.pop(),'grip 42 60 500');
+  click('#grstop');assert.strictEqual(sent.pop(),'grip stop');click('#grrel');assert.strictEqual(sent.pop(),'grip release');
+  d.querySelector('#grus0').value='1950';d.querySelector('#grus1').value='1050';click('#grcfg');assert.strictEqual(sent.pop(),'gripcfg 1950 1050');
+  feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:0,p:0,t:0,ma:0,f:8}});
+  assert.strictEqual(d.querySelector('#grst').textContent,'offline');
+  feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:1,p:50,t:50,ma:20,f:4}});
+  assert(d.querySelector('#grst').className.includes('bad')&&d.querySelector('#grst').textContent.includes('TÚLÁRAM'));
   // fizikai mód: d értékek, ARM látszik
   sent.length=0;click('#mphys');assert.strictEqual(sent.pop(),'mode physical');
   feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:i===1?9.99:0,v:50})));
@@ -142,6 +155,9 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   d.querySelector('#lkeys').checked=true;
   const inp=d.querySelector('#lp0');inp.dispatchEvent(new w.KeyboardEvent('keydown',{key:'w',bubbles:true,cancelable:true}));
   assert.strictEqual(sent.length,n0,'beviteli mezoben a billentyu nem jogol');
+  const sel=d.querySelector('#lstep');sel.dispatchEvent(new w.KeyboardEvent('keydown',{key:'d',bubbles:true,cancelable:true}));
+  assert.strictEqual(sent.pop(),'jogl x 25 80','fokuszalt lenyilo mellett is jogol a billentyu');
+  sel.focus();sel.dispatchEvent(new w.Event('change',{bubbles:true}));assert.notStrictEqual(d.activeElement,sel,'valasztas utan elengedi a fokuszt');
   key('Escape');assert.strictEqual(sent.pop(),'estop');
   // Move to position: ures mezok -> riasztas; Aktualis kitolti a TCP-t
   click('#lgo');assert(alerts.pop().includes('6'));

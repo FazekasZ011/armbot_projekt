@@ -46,3 +46,10 @@ A kijelzős menü nevei a SERVO42D kézikönyvéből valók (V1.0.9). Eredmény:
 - [ ] `X` (broadcast vészstop) leállítja mind a hatot
 - [ ] Minden tengelyen `s` és `p` válasz, majd egyenként `m 5`
 - [ ] Fizikai vészleállító bekötve a motortáp elé, kipróbálva
+
+## Gripper (v0.10)
+- [ ] Gripper asztalon, USB-n: `open` / `close` / `g 50` mozgatja a servót, a végállások (`setup`) nem feszítik az ütközőt
+- [ ] INA219 él: mozgás közben a soros monitor mA értéke változik; nincs "nincs aramerzekelo" üzenet
+- [ ] Tárgy-érzékelés: tárgy fogásakor megáll és "tárgy" jelzés, üres zárásnál nincs téves jelzés (áramkorlát beállítva)
+- [ ] Buszon: a weboldal Markoló kártyája online, a csúszka mozgatja, Physical módban ARM nélkül nem mozog
+- [ ] Vészstop (Esc) megállítja a markolót is

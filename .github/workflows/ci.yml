@@ -24,9 +24,16 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.0 --additional-urls $URL
           arduino-cli compile --libraries libraries firmware/can_test
           arduino-cli compile --libraries libraries firmware/axis_test
+          arduino-cli compile --libraries libraries firmware/gripper
           arduino-cli compile --fqbn esp32:esp32:esp32 --libraries libraries --output-dir build/brain-wroom32 firmware/brain
           arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc --libraries libraries firmware/brain
+      - name: Gripper firmware (ESP32-C3)
+        run: arduino-cli compile --libraries libraries --output-dir build/gripper-c3 firmware/gripper
       - uses: actions/upload-artifact@v4
         with:
           name: brain-wroom32
           path: build/brain-wroom32/brain.ino.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gripper-c3
+          path: build/gripper-c3/gripper.ino.bin

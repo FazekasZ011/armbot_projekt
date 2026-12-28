@@ -14,7 +14,7 @@ A weboldal két módon rajzolja a kart:
 A háló a gyártói geometriából származik, ezért **nem kerül a GitHub repóba és a firmware-be** (`.gitignore`: `*.gz`, `*.stp`, `*.stl`). A fájl csak a saját gépeden és az ESP-n van.
 
 ## Formátum (`ARM2`)
-Tömörítés előtt: `"ARM2"`, `u16` kötegek száma; kötegenként: `u8 szegmens (0-6)`, `u8 szín (0 fekete ház, 1 narancs, 2 szürke)`, `u16 csúcsok`, `u32 háromszögek`, `6 x f32` (min, méret), csúcsok `u16 x3` (a dobozban kvantálva), normálisok `i8 x3` (+1 bájt kitöltés, ha páratlan), indexek `u16 x3`. A koordináták a nullhelyzetű (minden szög 0) kar világkeretében vannak, ugyanabban a keretben mint a kinematika (`docs/kinematics.md`). A szegmens száma azt adja meg, hány ízülettel mozog együtt (0 = álló talp).
+Tömörítés előtt: `"ARM2"`, `u16` kötegek száma; kötegenként: `u8 szegmens (0-6)`, `u8 szín (0 fekete ház, 1 cián, 2 szürke)`, `u16 csúcsok`, `u32 háromszögek`, `6 x f32` (min, méret), csúcsok `u16 x3` (a dobozban kvantálva), normálisok `i8 x3` (+1 bájt kitöltés, ha páratlan), indexek `u16 x3`. A koordináták a nullhelyzetű (minden szög 0) kar világkeretében vannak, ugyanabban a keretben mint a kinematika (`docs/kinematics.md`). A szegmens száma azt adja meg, hány ízülettel mozog együtt (0 = álló talp).
 
 ## Méret és erőforrás
 - Flash: kb. 540 KB a LittleFS-ben (a partíció kb. 1,4 MB); a program mérete nem változik érdemben.

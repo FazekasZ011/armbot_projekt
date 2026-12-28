@@ -14,11 +14,18 @@ struct AxisSnap {
   bool ref;       // referenciázott (a nullpont ismert, fizikai mozgás engedett)
 };
 
+struct GripSnap {
+  bool online;
+  uint8_t pos, target;  // %, 0 zárt .. 100 nyitott
+  uint16_t mA;
+  uint8_t flags;        // grip::Flags
+};
+
 // Mind a nullával tér vissza, ha nem fér a pufferbe; különben az írt karakterek száma.
 size_t jsonEscape(char *dst, size_t cap, const char *src);
 size_t buildStatusJson(char *dst, size_t cap, const AxisSnap *a, size_t n, bool armed, bool virtualMode,
                        size_t clients, int learnId, float learnMin, float learnMax, int seqStep, int seqCount,
-                       const float *tcp /* x,y,z,rx,ry,rz */);
+                       const float *tcp /* x,y,z,rx,ry,rz */, const GripSnap *grip = nullptr);
 size_t buildConfigJson(char *dst, size_t cap, const AxisConfig *c, size_t n);
 size_t buildLogJson(char *dst, size_t cap, const char *msg);
 size_t buildNetJson(char *dst, size_t cap, const char *mode, const char *ip, const char *ssid);
