@@ -67,8 +67,9 @@ canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
 <div class="row"><button id="ref" class="pri" hidden>Referencia felvétel</button><button id="arm" hidden>ARM: ki</button><button id="home">Reset to Home</button><button id="sync">Sync to Physical</button></div>
 <div class="mut" id="modehint"></div>
 </section>
-<section class="card"><h2>Kar és TCP <span class="mut">(húzd a képet a forgatáshoz)</span></h2>
+<section class="card"><h2>Kar és TCP <span class="mut">(húzd a forgatáshoz, görgő/+− a nagyításhoz)</span></h2>
 <canvas id="cv" width="640" height="400"></canvas>
+<div class="row"><button id="v_iso">ISO</button><button id="v_front">Elöl</button><button id="v_side">Oldal</button><button id="v_top">Felül</button><button id="v_zin">+</button><button id="v_zout">−</button></div>
 <div class="tcp" id="tcp"></div></section>
 <section class="card"><h2>Derékszögű mozgás <span class="mut">(TCP, egyenes pálya)</span></h2>
 <div class="row"><span class="mut">lépés</span><select id="lstep"><option>1</option><option selected>5</option><option>10</option><option>25</option></select><span class="mut">mm</span>
@@ -132,7 +133,7 @@ function handle(m){
   else if(m.t==='learned')onLearned(m);else if(m.t==='net')onNet(m);else if(m.t==='kin'){kin=m;drawArm()}
 }
 /* ---- kinematika: a modellt a firmware küldi (kin üzenet), a TCP-t az állapotüzenet ---- */
-let kin=null,az=0.6,elv=0.35,dragCv=null;
+let kin=null,az=0.7,elv=0.35,zoom=1.3,dragCv=null;
 const I3=[[1,0,0],[0,1,0],[0,0,1]];
 const mv=(R,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]);
 const mm=(A,B)=>[0,1,2].map(i=>[0,1,2].map(j=>A[i][0]*B[0][j]+A[i][1]*B[1][j]+A[i][2]*B[2][j]));
@@ -146,27 +147,75 @@ function fkPose(q){
     p=vadd(mv(R,[a.p[0]-rp[0],a.p[1]-rp[1],a.p[2]-rp[2]]),p);R=mm(R,Rk);cum.push([R,p])});
   const pts=kin.draw.map(d=>{const c=cum[d.k];return vadd(mv(c[0],d.p),c[1])});
   const r0=[kin.r0.slice(0,3),kin.r0.slice(3,6),kin.r0.slice(6,9)],RT=mm(R,r0),pT=vadd(mv(R,kin.p0),p),D=180/Math.PI;
-  return{pts,tcp:[pT[0],pT[1],pT[2],Math.atan2(RT[2][1],RT[2][2])*D,-Math.asin(Math.max(-1,Math.min(1,RT[2][0])))*D,Math.atan2(RT[1][0],RT[0][0])*D]};
+  return{pts,cum,RT,pT,tcp:[pT[0],pT[1],pT[2],Math.atan2(RT[2][1],RT[2][2])*D,-Math.asin(Math.max(-1,Math.min(1,RT[2][0])))*D,Math.atan2(RT[1][0],RT[0][0])*D]};
 }
-function proj(v,sc,cx,cy){const c=Math.cos(az),s=Math.sin(az),xr=v[0]*c-v[1]*s,yr=v[0]*s+v[1]*c;
-  return[cx+xr*sc,cy-(v[2]*Math.cos(elv)-yr*Math.sin(elv))*sc]}
+/* ---- 3D nézet: tömör, árnyékolt kar (festő-algoritmus), méretek a kin üzenetből ---- */
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function parts(){
+  const z2=kin.ax[1].p[2],z3=kin.ax[2].p[2],z4=kin.ax[3].p[2],y5=kin.ax[4].p[1],z6=kin.ax[5].p[2],ty=kin.p0[1];
+  const O='#ec6a2f',D='#3b3b40',G='#6a6a72',K='#26262a';
+  return[
+   {k:0,c:D,a:[0,0,0],b:[0,0,12],r:64},{k:0,c:G,a:[0,0,12],b:[0,0,70],r:46},
+   {k:1,c:O,a:[0,0,70],b:[0,0,z2],r:40},{k:1,c:D,a:[0,-50,z2],b:[0,50,z2],r:44},
+   {k:2,c:O,a:[0,0,z2],b:[0,0,z3],r:30},{k:2,c:D,a:[0,-44,z3],b:[0,44,z3],r:38},
+   {k:3,c:O,a:[0,0,z3],b:[0,0,z4],r:28},{k:3,c:D,a:[0,-40,z4],b:[0,40,z4],r:34},
+   {k:4,c:O,a:[0,0,z4],b:[0,y5,z4],r:24},{k:4,c:D,a:[0,y5,z4-5],b:[0,y5,z4+75],r:30},
+   {k:5,c:O,a:[0,y5,z4+75],b:[0,y5,z6],r:24},{k:5,c:D,a:[0,y5-36,z6],b:[0,y5+36,z6],r:30},
+   {k:6,c:G,a:[0,y5+36,z6],b:[0,ty-42,z6],r:22},
+   {k:6,c:K,box:[-28,ty-42,z6-22,28,ty-12,z6+22]},
+   {k:6,c:K,box:[-26,ty-12,z6-8,-14,ty+14,z6+8]},{k:6,c:K,box:[14,ty-12,z6-8,26,ty+14,z6+8]}];
+}
+const vsub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],vcr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const vdot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],vnorm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+function meshPart(pt,out,tf){
+  const add=(vs)=>out.push({v:vs.map(tf),c:pt.c});
+  if(pt.box){const[x0,y0,z0,x1,y1,z1]=pt.box,P=(x,y,z)=>[x,y,z];
+    const c=[P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0),P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)];
+    [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]].forEach(f=>add(f.map(i=>c[i])));return}
+  const ax=vsub(pt.b,pt.a),L=Math.hypot(ax[0],ax[1],ax[2]),d=vnorm(ax),h=Math.abs(d[2])<.9?[0,0,1]:[1,0,0],
+    u=vnorm(vcr(d,h)),w=vcr(d,u),N=16,S=Math.max(1,Math.ceil(L/45));
+  const ring=(t,i)=>{const th=i*2*Math.PI/N,c=Math.cos(th)*pt.r,s=Math.sin(th)*pt.r;
+    return[0,1,2].map(j=>pt.a[j]+d[j]*L*t+u[j]*c+w[j]*s)};
+  for(let sg=0;sg<S;sg++)for(let i=0;i<N;i++)add([ring(sg/S,i),ring(sg/S,i+1),ring((sg+1)/S,i+1),ring((sg+1)/S,i)]);
+  [0,1].forEach(t=>{const v=[];for(let i=0;i<N;i++)v.push(ring(t,i));add(v)});
+}
 function drawArm(){
   const cv=$('#cv'),g=cv.getContext&&cv.getContext('2d');if(!g)return;
-  const W=cv.width,H=cv.height,sc=H*0.78/700,cx=W/2,cy=H*0.92;g.clearRect(0,0,W,H);
+  const W=cv.width,H=cv.height,sc=H*0.78/700*zoom,cx=W/2,cy=H*0.5,ce=Math.cos(elv),se=Math.sin(elv),ca=Math.cos(az),sa=Math.sin(az);
+  const P=v=>{const xr=v[0]*ca-v[1]*sa,yr=v[0]*sa+v[1]*ca;return[cx+xr*sc,cy-((v[2]-300)*ce+yr*se)*sc]};
+  const T=v=>-(v[0]*sa+v[1]*ca)*ce+v[2]*se;  /* nagyobb = közelebb a kamerához */
+  g.fillStyle='#0b0b0c';g.fillRect(0,0,W,H);g.clearRect&&g.clearRect(0,0,W,H);
   g.strokeStyle='#2a2a2d';g.lineWidth=1;
   for(let i=-4;i<=4;i++){const a=i*100;[[[a,-400,0],[a,400,0]],[[-400,a,0],[400,a,0]]].forEach(l=>{
-    const A=proj(l[0],sc,cx,cy),B=proj(l[1],sc,cx,cy);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()})}
-  const f=fkPose(ang);if(!f)return;
-  g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#ec6a2f';g.beginPath();
-  f.pts.forEach((p,i)=>{const P=proj(p,sc,cx,cy);if(i)g.lineTo(P[0],P[1]);else g.moveTo(P[0],P[1])});g.stroke();
-  g.fillStyle='#f2f2f3';f.pts.forEach(p=>{const P=proj(p,sc,cx,cy);g.beginPath();g.arc(P[0],P[1],5,0,7);g.fill()});
+    const A=P(l[0]),B=P(l[1]);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()})}
+  const f=kin&&fkPose(ang);if(!f)return;
+  const polys=[];
+  parts().forEach(pt=>{const[R,p]=f.cum[pt.k];meshPart(pt,polys,v=>vadd(mv(R,v),p))});
+  const wv=[-ce*sa,-ce*ca,se],L=vnorm([wv[0]*.8+ca*-.5,wv[1]*.8+sa*.5,wv[2]*.8+.6]);
+  polys.forEach(q=>{const n=vnorm(vcr(vsub(q.v[1],q.v[0]),vsub(q.v[2],q.v[1])));
+    const nn=vdot(n,wv)<0?[-n[0],-n[1],-n[2]]:n;q.sh=.38+.62*Math.max(0,vdot(nn,L));
+    const m=q.v.reduce((a,v)=>[a[0]+v[0],a[1]+v[1],a[2]+v[2]],[0,0,0]).map(x=>x/q.v.length);q.t=T(m)});
+  polys.sort((a,b)=>a.t-b.t);
+  g.lineWidth=.8;g.lineJoin='round';
+  polys.forEach(q=>{const[r,gr,b]=hexRgb(q.c),col=`rgb(${Math.round(r*q.sh)},${Math.round(gr*q.sh)},${Math.round(b*q.sh)})`;
+    g.fillStyle=col;g.strokeStyle=col;g.beginPath();q.v.forEach((v,i)=>{const s=P(v);if(i)g.lineTo(s[0],s[1]);else g.moveTo(s[0],s[1])});
+    g.closePath();g.fill();g.stroke()});
+  /* TCP: pont és a szerszám tengelyei (X piros, Y zöld, Z kék) */
+  const o=f.pT;[['#ff4d4d',0],['#4dff6a',1],['#4d9bff',2]].forEach(([c,i])=>{
+    const e=[o[0]+f.RT[0][i]*45,o[1]+f.RT[1][i]*45,o[2]+f.RT[2][i]*45],A=P(o),B=P(e);
+    g.strokeStyle=c;g.lineWidth=3;g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()});
+  const tp=P(o);g.fillStyle='#fff';g.beginPath();g.arc(tp[0],tp[1],5,0,7);g.fill();
 }
 (function(){const box=$('#tcp');['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
   d.innerHTML=`<span class="mut">${n} ${i<3?'(mm)':'(°)'}</span><b id="t${i}">-</b>`;box.appendChild(d)})})();
 function setTcp(t){lastTcp=t;t.forEach((v,i)=>{$('#t'+i).textContent=(v>=0?'+':'')+v.toFixed(1)})}
 $('#cv').onpointerdown=e=>{dragCv=[e.clientX,e.clientY]};
 window.addEventListener('pointerup',()=>{dragCv=null});
-$('#cv').onpointermove=e=>{if(!dragCv)return;az+=(e.clientX-dragCv[0])*0.01;elv=Math.max(0,Math.min(1.4,elv+(e.clientY-dragCv[1])*0.01));dragCv=[e.clientX,e.clientY];drawArm()};
+$('#cv').onpointermove=e=>{if(!dragCv)return;az+=(e.clientX-dragCv[0])*0.01;elv=Math.max(-0.1,Math.min(1.55,elv+(e.clientY-dragCv[1])*0.01));dragCv=[e.clientX,e.clientY];drawArm()};
+$('#cv').onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*(e.deltaY<0?1.1:.9)));drawArm()};
+[['iso',.7,.35],['front',0,.04],['side',Math.PI/2,.04],['top',0,1.55]].forEach(([n,a,e])=>{$('#v_'+n).onclick=()=>{az=a;elv=e;drawArm()}});
+$('#v_zin').onclick=()=>{zoom=Math.min(3,zoom*1.2);drawArm()};
+$('#v_zout').onclick=()=>{zoom=Math.max(.5,zoom/1.2);drawArm()};
 /* ---- mód ---- */
 function setMode(v){virt=v;$('#mvirt').classList.toggle('act',v);$('#mphys').classList.toggle('act',!v);
   $('#arm').hidden=v;$('#ref').hidden=v;$('#refchip').hidden=v;$('#sync').hidden=!v;

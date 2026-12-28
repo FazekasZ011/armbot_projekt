@@ -1,5 +1,10 @@
 # Változások
 
+## v0.6.2 (hardveren még nem tesztelt)
+- Weboldal: tömör, árnyékolt 3D kar (festő-algoritmus, hengerek és dobozok a STEP-ből vett méretekkel, a kin üzenetből építve), TCP-pont és szerszámtengelyek (X piros, Y zöld, Z kék)
+- Nézetváltó gombok (ISO, Elöl, Oldal, Felül), nagyítás (+/−, görgő), húzással forgatás
+- A megjelenés stilizált: nem a gyártói alkatrészmodell
+
 ## v0.6.1 (hardveren még nem tesztelt)
 - Kinematika a gyártói STEP-ből: J2/J3/J4 magasság 130/295/460, J5 eltolás 71,2, J6 magasság 605 mm. A J2-J4 távolság (330 mm) a valódi karon mérve igazolt; a Sweep Sync-ből illesztett modell 324 mm-t adott
 - `KinProfile::CAD` (alap) és `KinProfile::SWEEP` (csak regressziós teszthez); TCP nullhelyzetben: X 0, Y 24,7, Z 605

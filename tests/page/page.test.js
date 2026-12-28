@@ -166,6 +166,11 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   feed({t:'log',m:'teszt <b>x</b>'});assert(d.querySelector('#log').textContent.includes('teszt <b>x</b>'));
   assert.strictEqual(d.querySelector('#log').querySelectorAll('b').length,0);
   feed({t:'net',mode:'AP',ip:'192.168.4.1',ssid:'Armold-Robot'});assert(d.querySelector('#net').textContent.includes('192.168.4.1'));
-  assert(draws.arcs>=7&&draws.lines>=6,'a kar rajzolasa lefutott: '+JSON.stringify(draws));
+  assert(draws.arcs>=1&&draws.moves>=300&&draws.lines>=900,'a tomor kar rajzolasa lefutott: '+JSON.stringify(draws));
+  // nezetvalto gombok, zoom, gorgo
+  const before=draws.moves;
+  ['#v_front','#v_side','#v_top','#v_iso','#v_zin','#v_zout'].forEach(click);
+  d.querySelector('#cv').dispatchEvent(new w.WheelEvent('wheel',{deltaY:-100,cancelable:true}));
+  assert(draws.moves>before+7*300,'minden nezetvaltas ujrarajzol');
   console.log('PAGE TEST OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
