@@ -16,7 +16,7 @@ const feed=o=>sock.onmessage({data:JSON.stringify(o)});
 const click=s=>d.querySelector(s).click();
 const tick=()=>new Promise(r=>setTimeout(r,10));
 const axes=(f)=>[1,2,3,4,5,6].map(i=>f(i));
-const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},tcp:[0,25.9,581.5,-90,0,0],axes:axes(fn).map(a=>({rf:1,...a})),...extra});
+const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},tcp:[0,24.7,605,-90,0,0],axes:axes(fn).map(a=>({rf:1,...a})),...extra});
 (async()=>{
   await tick();
   assert.strictEqual(sock.url,'ws://armold.local/ws');
@@ -36,8 +36,8 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   // kinematika: a firmware kin üzenete alapján a JS előre kinematikája a mért pózokat adja
   const kinMsg=JSON.parse(fs.readFileSync(__dirname+'/../kin_expected.json','utf8'));
   feed(kinMsg);
-  const M=[[[0,0,0,0,0,0],[0,25.9,581.5,-90,0,0]],[[45,0,0,0,0,0],[-18.3,18.3,581.5,-90,0,45]],[[0,45,0,0,0,0],[-327.4,25.9,445.9,-90,-45,0]],
-    [[0,0,0,0,45,0],[-67.8,-2.2,581.5,-90,0,45]],[[30,-20,40,10,-30,50],[281.9,177.8,404.3,166.1,66.8,-95.5]],[[-45,30,-60,70,20,-40],[-169.4,197.9,117.0,97.2,21.0,118.7]]];
+  const M=[[[0,0,0,0,0,0],[0.0,24.7,605.0,-90.0,0.0,0.0]],[[45,0,0,0,0,0],[-17.5,17.5,605.0,-90.0,0.0,45.0]],[[0,45,0,0,0,0],[-335.9,24.7,465.9,-90.0,-45.0,0.0]],
+    [[0,0,0,0,45,0],[-67.8,-3.4,605.0,-90.0,0.0,45.0]],[[30,-20,40,10,-30,50],[289.6,180.9,424.0,166.1,66.8,-95.5]],[[-45,30,-60,70,20,-40],[-174.9,201.7,125.4,97.2,21.0,118.7]]];
   M.forEach(([q,m])=>{const f=w.fkPose(q);assert(f,'fk');
     for(let i=0;i<3;i++)assert(Math.abs(f.tcp[i]-m[i])<0.15,`pos ${q} ${i}: ${f.tcp[i]} vs ${m[i]}`);
     for(let i=3;i<6;i++){const dd=((f.tcp[i]-m[i]+540)%360)-180;assert(Math.abs(dd)<0.1,`ang ${q} ${i}`)}
@@ -48,7 +48,7 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   assert(d.querySelector('#arm').hidden && !d.querySelector('#sync').hidden&&d.querySelector('#ref').hidden&&d.querySelector('#refchip').hidden);
   assert.strictEqual(r1.querySelector('.val').textContent,'12.5°');
   assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 online');
-  assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#t'+i).textContent),['+0.0','+25.9','+581.5','-90.0','+0.0','+0.0']);
+  assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#t'+i).textContent),['+0.0','+24.7','+605.0','-90.0','+0.0','+0.0']);
 
   // fizikai mód: d értékek, ARM látszik
   sent.length=0;click('#mphys');assert.strictEqual(sent.pop(),'mode physical');
@@ -145,9 +145,9 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   // Move to position: ures mezok -> riasztas; Aktualis kitolti a TCP-t
   click('#lgo');assert(alerts.pop().includes('6'));
   click('#lcur');
-  assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#lp'+i).value),['0.0','25.9','581.5','-90.0','0.0','0.0']);
+  assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#lp'+i).value),['0.0','24.7','605.0','-90.0','0.0','0.0']);
   d.querySelector('#lp0').value='100';d.querySelector('#lp2').value='400.5';
-  click('#lgo');assert.strictEqual(sent.pop(),'movel 100 25.9 400.5 -90 0 0 80');
+  click('#lgo');assert.strictEqual(sent.pop(),'movel 100 24.7 400.5 -90 0 0 80');
 
   // üzembe helyezési kártyák
   const c1=d.querySelectorAll('#joints .sub')[0];

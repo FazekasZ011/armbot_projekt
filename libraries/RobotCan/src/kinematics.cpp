@@ -1,7 +1,11 @@
 #include "kinematics.h"
 #include <math.h>
 
-const KinModel &kinModel() {
+namespace {
+KinProfile g_profile = KinProfile::CAD;
+
+const KinModel &sweepModel() {
+  // A Sweep Sync 15 mért pózából illesztve (max 0,05 mm / 0,05 fok a mért pózokon).
   static const KinModel M = {
       {{{0, 0, 1}, {0, 0, 0}},
        {{0, -1, 0}, {0, 0, 118.5f}},
@@ -20,6 +24,34 @@ const KinModel &kinModel() {
        {{0, 25.9f, 581.5f}, 6}}};
   return M;
 }
+
+const KinModel &cadModel() {
+  // A gyártó STEP-modelljének csapágy- és motortengelyeiből (Sweep Sync koordinátarendszerbe forgatva);
+  // a J2-J4 távolság (330 mm) a valódi karon igazolt. A TCP 95,9 mm-re van a J5 tengelytől a J6 tengely mentén
+  // (a Sweep Sync értéke), a markoló mérése után finomítandó.
+  static const KinModel M = {
+      {{{0, 0, 1}, {0, 0, 0}},
+       {{0, -1, 0}, {0, 0, 130.0f}},
+       {{0, 1, 0}, {0, 0, 295.0f}},
+       {{0, -1, 0}, {0, 0, 460.0f}},
+       {{0, 0, 1}, {0, -71.2f, 460.0f}},
+       {{0, 1, 0}, {0, 24.7f, 605.0f}}},
+      {1, 0, 0, 0, 0, 1, 0, -1, 0},
+      {0, 24.7f, 605.0f},
+      {{{0, 0, 0}, 0},
+       {{0, 0, 130.0f}, 1},
+       {{0, 0, 295.0f}, 2},
+       {{0, 0, 460.0f}, 3},
+       {{0, -71.2f, 460.0f}, 3},
+       {{0, -71.2f, 605.0f}, 4},
+       {{0, 24.7f, 605.0f}, 6}}};
+  return M;
+}
+}  // namespace
+
+void kinSetProfile(KinProfile p) { g_profile = p; }
+KinProfile kinProfile() { return g_profile; }
+const KinModel &kinModel() { return g_profile == KinProfile::SWEEP ? sweepModel() : cadModel(); }
 
 namespace kin {
 namespace {

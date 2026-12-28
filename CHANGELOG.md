@@ -1,5 +1,9 @@
 # Változások
 
+## v0.6.1 (hardveren még nem tesztelt)
+- Kinematika a gyártói STEP-ből: J2/J3/J4 magasság 130/295/460, J5 eltolás 71,2, J6 magasság 605 mm. A J2-J4 távolság (330 mm) a valódi karon mérve igazolt; a Sweep Sync-ből illesztett modell 324 mm-t adott
+- `KinProfile::CAD` (alap) és `KinProfile::SWEEP` (csak regressziós teszthez); TCP nullhelyzetben: X 0, Y 24,7, Z 605
+
 ## v0.6.0 (hardveren még nem tesztelt)
 - Numerikus inverz kinematika (`kin::inverse`, csillapított legkisebb négyzetek, ízületi határokkal): közeli tippről 400/400 véletlen pózra < 0,02 mm / 0,02 fok
 - Egyenes vonalú TCP-pálya (`LinearPath`, trapéz sebességprofil, helyzet lineáris, állás slerp)
@@ -7,6 +11,7 @@
 - A brain 40 Hz-en követi a pályát: tick-enként IK, ízületi sebességkorlát (a pályaidő lassul, a geometria nem), szingularitás-védelem
 - Indulás előtt a teljes pálya végig van számolva: ha nem járható (hatótáv, határ, szingularitás), nem indul el
 - Fizikai módban lineáris mozgáshoz mind a 6 ízület online és referenciázott kell
+- `docs/roadmap.md`: mérföldkövek és állapotuk
 - Weboldal: "Derékszögű mozgás" kártya (jog gombok 1/5/10/25 mm, Move to position), billentyűk: W/S Y, A/D X, E/Q Z, R/F forgatás Z körül
 
 ## v0.5.1 (hardveren még nem tesztelt)

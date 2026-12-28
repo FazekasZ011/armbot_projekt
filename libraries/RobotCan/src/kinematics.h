@@ -2,8 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Armold kinematikai modell. A paramétereket a Sweep Sync 15 mért pózából illesztettük
-// (docs/kinematics.md); a modell a nem illesztett pózokat is 0,1 mm / 0,1 fok alatt találja el.
+// Armold kinematikai modell (docs/kinematics.md).
 // Koordinátarendszer: origó a talp alján a J1 tengelyén, Z felfelé. Szögek fokban, hosszak mm-ben.
 constexpr size_t KIN_JOINTS = 6;
 constexpr size_t KIN_DRAW_POINTS = 7;
@@ -25,7 +24,12 @@ struct KinModel {
   KinDrawPoint draw[KIN_DRAW_POINTS];
 };
 
-const KinModel &kinModel();
+// A kar két méretprofilja. CAD (alap): a gyártó teljes STEP-modelljéből kiolvasott tengelyek, a J2-J4 tengelytávolságot
+// (330 mm) a valódi karon is megmértük. SWEEP: a Sweep Sync kijelzéséből illesztett modell, csak regressziós tesztekhez.
+enum class KinProfile : uint8_t { CAD, SWEEP };
+void kinSetProfile(KinProfile p);
+KinProfile kinProfile();
+const KinModel &kinModel();  // az aktív profil modellje
 
 namespace kin {
 

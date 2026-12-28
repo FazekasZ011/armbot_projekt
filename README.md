@@ -6,7 +6,7 @@
 | `firmware/` | Feltölthető sketchek (egy mappa = egy program) |
 | `libraries/RobotCan/` | Közös, hardverfüggetlen kód (ID-k, protokoll) |
 | `tests/` | PC-n futó tesztek |
-| `docs/` | Architektúra, protokoll, ütemterv |
+| `docs/` | Architektúra, **ütemterv (`roadmap.md`)**, protokoll, üzembe helyezés |
 
 ## Fejlesztőkörnyezet
 - VS Code + "Arduino Community Edition" kiegészítő (`vscode-arduino.vscode-arduino-community`).

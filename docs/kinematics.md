@@ -1,8 +1,23 @@
 # Kinematika (Armold)
 
-A modellt a Sweep Sync virtuális módjában mért 15 pózból illesztettük (13 az illesztéshez, 2 ellenőrzéshez).
-A nem illesztett pózokat 0,06 mm / 0,04 fok alatt találja el; a regressziós tesztek: `tests/test_kinematics.cpp`
-(C++) és `tests/page/page.test.js` (a weboldal JavaScript-je ugyanazt a modellt használja).
+Az alap (CAD) profil a gyártó teljes STEP-modelljéből készült: a csapágyak és a motorok tengelyeit olvastuk ki, és a Sweep Sync
+koordinátarendszerébe forgattuk. A J2-J4 tengelytávolságot (330 mm) a valódi karon megmértük, ez a STEP-pel egyezik (a Sweep
+Sync kijelzéséből illesztett modell 324 mm-t adott, tehát az nem a valódi méretet írja le).
+
+A korábbi, a Sweep Sync virtuális módjában mért 15 pózból illesztett modell megmaradt `KinProfile::SWEEP` néven, csak regressziós
+teszthez (`tests/test_kinematics.cpp`). A weboldal JavaScript-je a firmware `kin` üzenetét használja (`tests/page/page.test.js`).
+
+## Méretek: STEP és Sweep Sync (mm)
+| | STEP (CAD) | Sweep-illesztés |
+|---|---|---|
+| J2 magasság | 130 | 118,5 |
+| J3 magasság | 295 | 280,5 |
+| J4 magasság | 460 | 442,5 |
+| J5 oldaleltolás | 71,2 | 70,0 |
+| J6 magasság | 605 | 581,5 |
+A STEP szerint J2 és J3, valamint J3 és J4 között 165 mm van, J4 és J6 között 145 mm. Igazolt: J2-J4 = 330 mm. A J4-J6 és az
+egyéb méretek a STEP-ből valók, a fizikai mérésük még nyitott. A TCP (95,9 mm a J5 tengelytől a J6 tengely mentén) a Sweep
+Sync értéke, a markoló mérése után finomítandó.
 
 ## Koordinátarendszer
 Origó a talp alján, a J1 tengelyén. Z felfelé. Szögek fokban, hosszak mm-ben.
@@ -12,16 +27,16 @@ Euler-szögek: R = Rz(RZ) · Ry(RY) · Rx(RX), a Sweep Sync kijelzésével egyez
 | Ízület | Irány | A tengely egy pontja (mm) |
 |---|---|---|
 | J1 | +Z | (0, 0, 0) |
-| J2 | −Y | (0, 0, 118,5) |
-| J3 | +Y | (0, 0, 280,5) |
-| J4 | −Y | (0, 0, 442,5) |
-| J5 | +Z | (0, −70, 442,5) |
-| J6 | +Y | (0, 25,9, 581,5) |
+| J2 | −Y | (0, 0, 130) |
+| J3 | +Y | (0, 0, 295) |
+| J4 | −Y | (0, 0, 460) |
+| J5 | +Z | (0, −71,2, 460) |
+| J6 | +Y | (0, 24,7, 605) |
 
-Szerszámközép nullhelyzetben: (0, 25,9, 581,5), állása Rx(−90°) (RX −90, RY 0, RZ 0).
+Szerszámközép nullhelyzetben: (0, 24,7, 605), állása Rx(−90°) (RX −90, RY 0, RZ 0).
 
 ## Következmények
-- A J2, J3, J4 tengelye között 162 mm a távolság; a J4 és J6 tengelye párhuzamos (mindkettő Y irányú), 139 mm-rel eltolva
+- A J2, J3, J4 tengelye között 165-165 mm a távolság; a J4 és J6 tengelye párhuzamos (mindkettő Y irányú), 145 mm-rel eltolva
   a J5 függőleges tengelye mentén. A csukló **nem gömbcsukló**, ezért az inverz kinematika numerikus (iteratív) lesz.
 - A pozitív irányok a Sweep Sync konvenciója. A fizikai karon az első `jog` próbánál ellenőrizendő, és az `invert` igazítja.
 

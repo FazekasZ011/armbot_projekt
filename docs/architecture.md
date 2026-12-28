@@ -28,12 +28,7 @@ Tetszőleges pozíció ÉS orientáció eléréséhez 6 forgó tengely kell. A R
 már most el kell dönteni; a 6-os CAN ID ezért szabadon marad.
 
 ## Ütemterv
-| Verzió | Tartalom |
-|---|---|
-| v0.3 | `brain`: parancsnyelv, WiFi, weboldal, flash-konfig, OTA |
-| v0.4 | Gripper firmware (szervó, INA219), a weboldalon is |
-| v0.5 | ROS 2 híd (PC-n), URDF, kinematika, pályatervezés |
-| v0.6 | Inverz kinematika, lineáris mozgás, derékszögű jog (kész); weboldal: valós idejű 3D modell, pályák |
+A mérföldkövek és az állapotuk: `docs/roadmap.md`.
 
 ## Mechanika: Sweep Dynamics Armold
 - 6 tengely, 750 g teher, 475 mm kinyúlás, 24 V / 10 A, 6 db NEMA17 motor (23 mm, 37,5 mm, 60 mm hosszú).
