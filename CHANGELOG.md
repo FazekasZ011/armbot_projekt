@@ -1,5 +1,14 @@
 # Változások
 
+## v0.6.0 (hardveren még nem tesztelt)
+- Numerikus inverz kinematika (`kin::inverse`, csillapított legkisebb négyzetek, ízületi határokkal): közeli tippről 400/400 véletlen pózra < 0,02 mm / 0,02 fok
+- Egyenes vonalú TCP-pálya (`LinearPath`, trapéz sebességprofil, helyzet lineáris, állás slerp)
+- Új parancsok: `movel x y z rx ry rz [mm/s]` és `jogl x|y|z|rx|ry|rz <mm|fok> [mm/s]`
+- A brain 40 Hz-en követi a pályát: tick-enként IK, ízületi sebességkorlát (a pályaidő lassul, a geometria nem), szingularitás-védelem
+- Indulás előtt a teljes pálya végig van számolva: ha nem járható (hatótáv, határ, szingularitás), nem indul el
+- Fizikai módban lineáris mozgáshoz mind a 6 ízület online és referenciázott kell
+- Weboldal: "Derékszögű mozgás" kártya (jog gombok 1/5/10/25 mm, Move to position), billentyűk: W/S Y, A/D X, E/Q Z, R/F forgatás Z körül
+
 ## v0.5.1 (hardveren még nem tesztelt)
 - Referenciafelvétel (`ref`): referencia nélkül nincs fizikai mozgás; ha egy motor offline lesz, a referenciája elvész; `zero` is referenciázza az ízületet
 - Weboldal: "Referencia felvétel" gomb, `Ref: n/n` jelzés, `docs/usage.md` (napi indítás)

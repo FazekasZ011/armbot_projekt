@@ -11,6 +11,8 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 | `sync` | virtuális szögek := fizikai szögek (csak a referenciázott, online ízületeken) |
 | `home [fok/s]` | minden ízület a 0°-ra (szinkronizáltan) |
 | `movej <a1>..<aN> [fok/s]` | minden ízület a megadott szögre, egyszerre érkeznek meg |
+| `movel <x> <y> <z> <rx> <ry> <rz> [mm/s]` | egyenes vonalú TCP-mozgás a megadott pózra (mm, fok; alap 50 mm/s). Az Euler-szögek R = Rz·Ry·Rx szerint. Indulás előtt a teljes pálya ellenőrzött |
+| `jogl <x\|y\|z\|rx\|ry\|rz> <mm\|fok> [mm/s]` | a TCP relatív elmozdítása a talp (világ) tengelyei szerint; rx/ry/rz a talp tengelye körüli forgatás. Mozgás közben a végpontot tolja tovább |
 | `seq run\|loop <név>` | mentett szekvencia futtatása (egyszer / ismétlődően) |
 | `seq stop` | szekvencia leállítása |
 | `ping` | élek-jelzés (a weboldal 200 ms-onként küldi) |

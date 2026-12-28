@@ -12,6 +12,15 @@ A firmware addig nem enged fizikai mozgást, amíg az ízület nincs **referenci
    A "Ref: n/n" jelzés zöldre vált.
 4. **ARM** be, majd mozgathatod a kart.
 
+## Derékszögű mozgás (v0.6)
+- A **Derékszögű mozgás** kártya a TCP-t mozgatja egyenes pályán. Előbb mindig **Virtual** módban próbáld ki.
+- Jog: lépésköz (mm és fok) és sebesség (mm/s), gombok vagy billentyűk: W/S = Y+/−, A/D = X−/+, E/Q = Z+/−, R/F = forgatás Z körül.
+  Az irányok a robot talpához (világ) kötöttek. Ha egy irány fordított, jelezd, a billentyűkiosztás egy sorban cserélhető.
+- Move to position: az **Aktuális** gomb kitölti a mezőket, módosítsd, majd **Move to position**.
+- Fizikai módban mind a 6 ízületnek online és referenciázottnak kell lennie, plusz ARM.
+- Ha a pálya nem járható (hatótávon kívül, ízületi határon kívül, szingularitás), a napló megmondja, és a kar nem indul el.
+- Az első fizikai próba: kis lépés (1 mm), alacsony sebesség (10 mm/s), kéz a vészstopon.
+
 ## Mikor vész el a referencia?
 - Ha egy motor offline lesz (kikapcsolt tápja, kábel), a firmware automatikusan elveszi a referenciáját, és az újra online jövő
   ízületnél új referenciafelvétel kell. Ez azért van, mert a motor nullpontja a tápkimaradással elvész.

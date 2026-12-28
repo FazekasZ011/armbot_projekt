@@ -122,6 +122,33 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   feed(st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0}),{seq:{i:2,n:3}}));
   assert(d.querySelector('#seqinfo').textContent.includes('2/3'));
 
+  // derékszögű mozgás: jog gombok, billentyűk, Move to position
+  sent.length=0;
+  click('#j_xp');assert.strictEqual(sent.pop(),'jogl x 5 50');
+  click('#j_zm');assert.strictEqual(sent.pop(),'jogl z -5 50');
+  click('#j_rzp');assert.strictEqual(sent.pop(),'jogl rz 5 50');
+  d.querySelector('#lstep').value='25';d.querySelector('#lsp').value='80';
+  click('#j_ym');assert.strictEqual(sent.pop(),'jogl y -25 80');
+  const key=(k,o={})=>{const e=new w.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...o});d.body.dispatchEvent(e);return e};
+  key('w');assert.strictEqual(sent.pop(),'jogl y 25 80');
+  key('A');assert.strictEqual(sent.pop(),'jogl x -25 80');
+  key('e');assert.strictEqual(sent.pop(),'jogl z 25 80');
+  key('q');assert.strictEqual(sent.pop(),'jogl z -25 80');
+  key('r');assert.strictEqual(sent.pop(),'jogl rz 5 80');
+  key('f');assert.strictEqual(sent.pop(),'jogl rz -5 80');
+  const n0=sent.length;key('w',{repeat:true});key('w',{ctrlKey:true});assert.strictEqual(sent.length,n0,'ismetles / ctrl nem jogol');
+  d.querySelector('#lkeys').checked=false;key('w');assert.strictEqual(sent.length,n0,'kikapcsolt billentyuk');
+  d.querySelector('#lkeys').checked=true;
+  const inp=d.querySelector('#lp0');inp.dispatchEvent(new w.KeyboardEvent('keydown',{key:'w',bubbles:true,cancelable:true}));
+  assert.strictEqual(sent.length,n0,'beviteli mezoben a billentyu nem jogol');
+  key('Escape');assert.strictEqual(sent.pop(),'estop');
+  // Move to position: ures mezok -> riasztas; Aktualis kitolti a TCP-t
+  click('#lgo');assert(alerts.pop().includes('6'));
+  click('#lcur');
+  assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#lp'+i).value),['0.0','25.9','581.5','-90.0','0.0','0.0']);
+  d.querySelector('#lp0').value='100';d.querySelector('#lp2').value='400.5';
+  click('#lgo');assert.strictEqual(sent.pop(),'movel 100 25.9 400.5 -90 0 0 80');
+
   // üzembe helyezési kártyák
   const c1=d.querySelectorAll('#joints .sub')[0];
   c1.querySelector('.jp').click();assert.strictEqual(sent.pop(),'jog 1 5 20');

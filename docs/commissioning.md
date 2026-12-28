@@ -34,6 +34,13 @@ A kijelzős menü nevei a SERVO42D kézikönyvéből valók (V1.0.9). Eredmény:
    - [ ] `docs/joints.md` sora kitöltve
    - [ ] `git add . && git commit -m "feat: J<N> uzembe helyezve" && git push`
 
+## Derékszögű mozgás (v0.6, az összeállított karon)
+- [ ] Virtual módban: `jogl x 5`, `jogl z 5`, `jogl rz 5`: a TCP kijelzés a várt irányba változik?
+- [ ] Virtual módban: `movel` egy elérhető pontra, majd egy elérhetetlenre (a napló elutasítja)
+- [ ] Physical, ref + ARM után: `jogl z 1 10` (1 mm, 10 mm/s), majd `jogl z -1 10`: a kar hangtalanul, egyenesen mozog?
+- [ ] 5 mm, 10 mm lépések, majd `movel` rövid, lassú úton; mozgás közben `stop all` és `estop`
+- [ ] Hosszabb úton nézd a sebességet: ha az ízületek rángatnak, csökkentsd a `LIN_MAX_JOINT_DPS` / `LIN_ACCEL` értéket
+
 ## Összeállított kar (miután mind a 6 ízület kész)
 - [ ] Mind a 6 motor egy buszon, lezárás csak az agynál és a gripper csomópontnál
 - [ ] `X` (broadcast vészstop) leállítja mind a hatot

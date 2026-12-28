@@ -1,10 +1,11 @@
-// v0.5.1 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.6.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
 #include <cmd_parser.h>
 #include <json_out.h>
 #include <kinematics.h>
+#include <linear_path.h>
 #include <math.h>
 #include <sequence.h>
 #include <stdarg.h>
@@ -49,6 +50,14 @@ static int seqN = 0, seqIdx = 0;
 static bool seqLoop = false;
 static uint32_t seqDeadline = 0, seqPauseUntil = 0;
 
+// Lineáris (derékszögű) mozgás: a TCP egyenes pályán halad, tick-enként IK adja az ízületi célokat.
+static bool linActive = false;
+static LinearPath lpath;
+static kin::Frame linGoal;
+static float linT = 0;  // pályaidő (s)
+static float linQ[NUM_AXES];  // az utolsó kiadott ízületi cél (fok)
+static uint32_t linLast = 0;
+
 static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void say(const char *fmt, ...) {
   char m[160];
@@ -88,11 +97,13 @@ static void seqAbort(const char *why) {
 }
 
 static void stopAllPhysical() {
+  linActive = false;
   for (size_t i = 0; i < NUM_AXES; i++)
     if (S[i].online) axes[i]->stop();
 }
 
 static void stopAllVirtual() {
+  linActive = false;
   for (size_t i = 0; i < NUM_AXES; i++) vtgt[i] = vdeg[i];
 }
 
@@ -185,6 +196,154 @@ static bool reached(const float *tgt) {
     if (fabsf(curAngle(i) - tgt[i]) > 0.5f) return false;
   }
   return true;
+}
+
+static void jointLimits(float *mn, float *mx) {
+  for (size_t i = 0; i < NUM_AXES; i++) {
+    mn[i] = cfgs[i].minDeg;
+    mx[i] = cfgs[i].maxDeg;
+  }
+}
+
+// Lineáris mozgás leállítása (a motorok is megállnak).
+static void linHalt(const char *why) {
+  if (!linActive) return;
+  linActive = false;
+  if (virt) stopAllVirtual();
+  else stopAllPhysical();
+  say("Linearis mozgas leallitva: %s", why);
+}
+
+static bool linReady() {
+  if (!virt && !armed) {
+    say("Nincs engedelyezve a mozgas (ARM).");
+    return false;
+  }
+  if (!virt) {
+    for (size_t i = 0; i < NUM_AXES; i++) {
+      if (!S[i].online) {
+        say("Linearis mozgashoz mind a 6 izuletnek online-nak kell lennie (J%u offline).", static_cast<unsigned>(i + 1));
+        return false;
+      }
+      if (!refd[i]) {
+        say("J%u nincs referenciazva: elobb Referencia felvetel (ref).", static_cast<unsigned>(i + 1));
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Új egyenes pálya a jelenlegi (vagy a már futó pálya aktuális) helyzetből a célig.
+// A teljes pályát indulás előtt végigszámoljuk: ha bárhol nem járható, nem indul el.
+static bool linBegin(const kin::Frame &goal, float mms) {
+  if (!linReady()) return false;
+  if (mms <= 0) mms = LIN_DEFAULT_MMS;
+  float q0[NUM_AXES], mn[NUM_AXES], mx[NUM_AXES];
+  kin::Frame start;
+  if (linActive) {
+    start = lpath.at(linT);
+    for (size_t i = 0; i < NUM_AXES; i++) q0[i] = linQ[i];
+  } else {
+    for (size_t i = 0; i < NUM_AXES; i++) q0[i] = curAngle(i);
+    kin::forwardFrame(q0, start);
+  }
+  jointLimits(mn, mx);
+  LinearPath np;
+  np.begin(start, goal, mms, mms * LIN_DEG_PER_MM, LIN_ACCEL);
+  if (np.duration() <= 0) {
+    say("A TCP mar a celban van.");
+    return false;
+  }
+  int n = static_cast<int>(np.duration() / 0.1f) + 1;
+  if (n > 100) n = 100;
+  const float dt = np.duration() / n;
+  float q[NUM_AXES];
+  for (size_t i = 0; i < NUM_AXES; i++) q[i] = q0[i];
+  for (int k = 1; k <= n; k++) {
+    float qn[NUM_AXES], em, ed;
+    if (!kin::inverse(np.at(dt * k), q, mn, mx, qn, &em, &ed, 25)) {
+      say("A palya nem jarhato (%.0f%%-nal %.1f mm / %.1f fok hiba): hatotavon, izuleti hataron vagy szingularitason kivul.",
+          100.0f * k / n, em, ed);
+      return false;
+    }
+    for (size_t i = 0; i < NUM_AXES; i++) {
+      if (fabsf(qn[i] - q[i]) > 40.0f) {
+        say("A palya szingularitason megy at (J%u ugrik %.0f fokot): valassz masik utat.", static_cast<unsigned>(i + 1),
+            fabsf(qn[i] - q[i]));
+        return false;
+      }
+      q[i] = qn[i];
+    }
+  }
+  seqAbort("linearis mozgas");
+  lpath = np;
+  linGoal = goal;
+  linT = 0;
+  linLast = millis();
+  for (size_t i = 0; i < NUM_AXES; i++) linQ[i] = q0[i];
+  linActive = true;
+  return true;
+}
+
+static void linTick(uint32_t now) {
+  if (!linActive || now - linLast < LIN_TICK_MS) return;
+  if (!virt && !armed) {
+    linHalt("ARM kikapcsolt");
+    return;
+  }
+  float dt = (now - linLast) / 1000.0f;
+  linLast = now;
+  if (dt > 0.2f) dt = 0.2f;  // lassú ciklus után sem ugrunk
+  if (!virt)
+    for (size_t i = 0; i < NUM_AXES; i++)
+      if (!S[i].online) {
+        linHalt("izulet offline");
+        return;
+      }
+  float mn[NUM_AXES], mx[NUM_AXES], qn[NUM_AXES], em, ed;
+  jointLimits(mn, mx);
+  float tNext = linT + dt;
+  if (!kin::inverse(lpath.at(tNext), linQ, mn, mx, qn, &em, &ed, 12)) {
+    linHalt("nem jarhato pont (IK)");
+    return;
+  }
+  // ha valamelyik ízület túl gyors lenne, a pályaidőt lassítjuk (a geometria nem változik)
+  float r = 0;
+  for (size_t i = 0; i < NUM_AXES; i++) {
+    const float lim = fminf(maxDps(i), LIN_MAX_JOINT_DPS);
+    const float v = fabsf(qn[i] - linQ[i]) / (dt * lim);
+    if (v > r) r = v;
+  }
+  if (r > 1.0f) {
+    tNext = linT + dt / r;
+    if (!kin::inverse(lpath.at(tNext), linQ, mn, mx, qn, &em, &ed, 12)) {
+      linHalt("nem jarhato pont (IK)");
+      return;
+    }
+  }
+  for (size_t i = 0; i < NUM_AXES; i++) {
+    if (qn[i] < mn[i]) qn[i] = mn[i];
+    if (qn[i] > mx[i]) qn[i] = mx[i];
+    if (fabsf(qn[i] - linQ[i]) > LIN_MAX_JUMP_DEG) {
+      linHalt("szingularitas kozeleben az izulet tul nagyot ugrana");
+      return;
+    }
+  }
+  for (size_t i = 0; i < NUM_AXES; i++) {
+    const float d = fabsf(qn[i] - linQ[i]);
+    if (d < 0.005f) continue;
+    if (!moveJoint(i, qn[i], d / dt * 1.2f + 0.5f)) {
+      linHalt("mozgas hiba");
+      return;
+    }
+  }
+  for (size_t i = 0; i < NUM_AXES; i++) linQ[i] = qn[i];
+  linT = tNext;
+  if (lpath.done(linT)) {
+    linActive = false;
+    say("Linearis mozgas kesz.");
+  }
 }
 
 static bool seqBeginStep() {
@@ -360,6 +519,7 @@ static void execute(const Command &c, bool fromWs) {
     case Cmd::REF: {
       if (physicalOnly("ref")) break;
       seqAbort("referencia felvetel");
+      linHalt("referencia felvetel");
       int ok = 0, skipped = 0;
       for (size_t i = 0; i < NUM_AXES; i++) {
         if (!S[i].online) { skipped++; continue; }
@@ -376,22 +536,54 @@ static void execute(const Command &c, bool fromWs) {
       break;
     }
     case Cmd::MOVE:
+      linHalt("kezi mozgas");
       moveJoint(j, c.value, c.speed > 0 ? c.speed : DEFAULT_DPS);
       break;
     case Cmd::JOG:
+      linHalt("kezi mozgas");
       moveJoint(j, curAngle(j) + c.value, c.speed > 0 ? c.speed : DEFAULT_DPS);
       break;
     case Cmd::MOVEJ:
       seqAbort("kezi mozgas");
+      linHalt("kezi mozgas");
       moveAll(c.angles, c.speed);
       break;
     case Cmd::HOME: {
       seqAbort("home");
+      linHalt("home");
       float z[NUM_AXES] = {};
       moveAll(z, c.speed);
       break;
     }
+    case Cmd::MOVEL: {
+      const kin::Pose p{c.angles[0], c.angles[1], c.angles[2], c.angles[3], c.angles[4], c.angles[5]};
+      linBegin(kin::poseToFrame(p), c.speed);
+      break;
+    }
+    case Cmd::JOGL: {
+      kin::Frame base, g;
+      if (linActive) {
+        base = linGoal;
+      } else {
+        float q[NUM_AXES];
+        for (size_t i = 0; i < NUM_AXES; i++) q[i] = curAngle(i);
+        kin::forwardFrame(q, base);
+      }
+      g = base;
+      const int ax = c.joint;
+      if (ax < 3) {
+        g.p[ax] += c.value;
+      } else {  // forgatás a talp (világ) tengelye körül
+        float w[3] = {0, 0, 0}, rd[9];
+        w[ax - 3] = c.value * 0.017453292f;
+        kin::rotExp(w, rd);
+        kin::rotMul(rd, base.R, g.R);
+      }
+      linBegin(g, c.speed);
+      break;
+    }
     case Cmd::SEQ_RUN:
+      linHalt("szekvencia");
       seqStart(c.name, c.flag == 1);
       break;
     case Cmd::SEQ_STOP:
@@ -443,6 +635,7 @@ static void execute(const Command &c, bool fromWs) {
     case Cmd::HELP:
       say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [dps] | sync | ping");
       say("move j fok [dps] | jog j fok [dps] | movej a1..aN [dps] | seq run|loop <nev> | seq stop");
+      say("movel x y z rx ry rz [mm/s] | jogl x|y|z|rx|ry|rz mm|fok [mm/s]");
       say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j attetel inv min max rpm acc | wifi ssid|jelszo | wifi? | reboot");
       break;
   }
@@ -561,6 +754,7 @@ void loop() {
 
   simStep(now);
   seqTick(now);
+  linTick(now);
 
   if (!webOtaActive() && now - lastPoll >= STATUS_PERIOD_MS) {
     lastPoll = now;

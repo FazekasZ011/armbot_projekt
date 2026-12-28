@@ -73,6 +73,20 @@ int main() {
   assert(!parse("movej 1 2 3", c, err));
   assert(!parse("movej 1 2 3 4 5 x", c, err));
   assert(!parse("movej 1 2 3 4 5 6 7 8", c, err));
+
+  // movel / jogl
+  assert(parse("movel 100 -200.5 300 -90 0 45", c, err) && c.cmd == Cmd::MOVEL && c.angles[1] == -200.5f && c.angles[5] == 45.0f && c.speed == 0);
+  assert(parse("movel 1 2 3 4 5 6 25", c, err) && c.speed == 25.0f);
+  assert(!parse("movel 1 2 3 4 5", c, err));
+  assert(!parse("movel 1 2 3 4 5 x", c, err));
+  assert(!parse("movel 1 2 3 4 5 6 0", c, err));
+  assert(!parse("movel 1 2 3 4 5 6 900", c, err));
+  assert(parse("jogl x 5", c, err) && c.cmd == Cmd::JOGL && c.joint == 0 && c.value == 5.0f && c.speed == 0);
+  assert(parse("jogl RZ -10 40", c, err) && c.joint == 5 && c.value == -10.0f && c.speed == 40.0f);
+  assert(parse("jogl z 1", c, err) && c.joint == 2);
+  assert(!parse("jogl w 5", c, err));
+  assert(!parse("jogl x", c, err));
+  assert(!parse("jogl x 600", c, err));
   assert(parse("seq run Pick and Place", c, err) && c.cmd == Cmd::SEQ_RUN && c.flag == 0 && !strcmp(c.name, "Pick and Place"));
   assert(parse("seq loop Teszt", c, err) && c.flag == 1 && !strcmp(c.name, "Teszt"));
   assert(parse("seq stop", c, err) && c.cmd == Cmd::SEQ_STOP);

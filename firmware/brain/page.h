@@ -48,6 +48,10 @@ progress{width:100%}
 .tcp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .tcp div{background:#0b0b0c;border:1px solid var(--line);border-radius:10px;padding:8px}
 .tcp b{display:block;font:600 17px ui-monospace,monospace}
+.jg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+.jg button{padding:10px 0}
+.xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.xyz label{display:block;font-size:12px;color:var(--mut)}.xyz input{width:100%}
 canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
 </style></head><body>
 <header>
@@ -66,6 +70,16 @@ canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
 <section class="card"><h2>Kar és TCP <span class="mut">(húzd a képet a forgatáshoz)</span></h2>
 <canvas id="cv" width="640" height="400"></canvas>
 <div class="tcp" id="tcp"></div></section>
+<section class="card"><h2>Derékszögű mozgás <span class="mut">(TCP, egyenes pálya)</span></h2>
+<div class="row"><span class="mut">lépés</span><select id="lstep"><option>1</option><option selected>5</option><option>10</option><option>25</option></select><span class="mut">mm</span>
+<select id="lrstep"><option>1</option><option selected>5</option><option>10</option><option>15</option></select><span class="mut">°</span>
+<span class="mut">sebesség</span><input id="lsp" type="number" min="1" max="500" value="50"><span class="mut">mm/s</span></div>
+<div class="jg" id="jogg"></div>
+<div class="row"><label class="mut"><input type="checkbox" id="lkeys" checked> Billentyűk: W/S = Y+/−, A/D = X−/+, E/Q = Z+/−, R/F = Z körüli forgatás (Esc = vészstop)</label></div>
+<h2 style="margin-top:14px">Move to position</h2>
+<div class="xyz" id="lpos"></div>
+<div class="row"><button id="lcur">Aktuális</button><button id="lgo" class="pri">Move to position</button></div>
+<div class="mut">A pálya az indulás előtt végig ellenőrzött: ha nem érhető el vagy szingularitáson megy át, nem indul el. Forgatás a talp tengelyei körül.</div></section>
 <section class="card"><h2>Joint angles <span class="mut" id="seqinfo"></span></h2>
 <div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span></div>
 <div id="rows"></div></section>
@@ -149,7 +163,7 @@ function drawArm(){
 }
 (function(){const box=$('#tcp');['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
   d.innerHTML=`<span class="mut">${n} ${i<3?'(mm)':'(°)'}</span><b id="t${i}">-</b>`;box.appendChild(d)})})();
-function setTcp(t){t.forEach((v,i)=>{$('#t'+i).textContent=(v>=0?'+':'')+v.toFixed(1)})}
+function setTcp(t){lastTcp=t;t.forEach((v,i)=>{$('#t'+i).textContent=(v>=0?'+':'')+v.toFixed(1)})}
 $('#cv').onpointerdown=e=>{dragCv=[e.clientX,e.clientY]};
 window.addEventListener('pointerup',()=>{dragCv=null});
 $('#cv').onpointermove=e=>{if(!dragCv)return;az+=(e.clientX-dragCv[0])*0.01;elv=Math.max(0,Math.min(1.4,elv+(e.clientY-dragCv[1])*0.01));dragCv=[e.clientX,e.clientY];drawArm()};
@@ -322,7 +336,31 @@ $('#ssave').onclick=()=>{
 $('#sstop').onclick=()=>send('seq stop');
 /* ---- WiFi, firmware ---- */
 $('#wsave').onclick=()=>{const s=$('#ssid').value.trim();if(!s)return;send(`wifi ${s}|${$('#wpass').value}`)};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')send('estop')});
+/* ---- derékszögű mozgás ---- */
+let lastTcp=null;
+const lspeed=()=>Math.min(500,Math.max(1,+$('#lsp').value||50));
+function jogl(ax,sg){const rot=ax[0]==='r';send(`jogl ${ax} ${sg*(+(rot?$('#lrstep'):$('#lstep')).value)} ${lspeed()}`)}
+(function(){
+  const jg=$('#jogg');
+  [['x','X'],['y','Y'],['z','Z'],['rx','RX'],['ry','RY'],['rz','RZ']].forEach(([a,n])=>[-1,1].forEach(sg=>{
+    const b=el('button',n+(sg<0?'−':'+'));b.id='j_'+a+(sg<0?'m':'p');b.onclick=()=>jogl(a,sg);jg.appendChild(b)}));
+  const box=$('#lpos');
+  ['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
+    d.innerHTML=`<label>${n} ${i<3?'(mm)':'(°)'}</label><input type="number" step="0.1" id="lp${i}">`;box.appendChild(d)});
+})();
+$('#lcur').onclick=()=>{if(lastTcp)lastTcp.forEach((v,i)=>{$('#lp'+i).value=v.toFixed(1)})};
+$('#lgo').onclick=()=>{
+  const v=[0,1,2,3,4,5].map(i=>$('#lp'+i).value);
+  if(v.some(x=>x===''||!isFinite(+x))){alert('Töltsd ki mind a 6 értéket (az Aktuális gomb kitölti).');return}
+  send(`movel ${v.map(Number).join(' ')} ${lspeed()}`);
+};
+const JK={w:['y',1],s:['y',-1],a:['x',-1],d:['x',1],e:['z',1],q:['z',-1],r:['rz',1],f:['rz',-1]};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){send('estop');return}
+  const t=e.target;if(t&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)&&t.type!=='range'&&t.type!=='checkbox')return;
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('#lkeys').checked)return;
+  const k=JK[(e.key||'').toLowerCase()];if(k){e.preventDefault();jogl(k[0],k[1])}
+});
 $('#fwgo').onclick=()=>{
   const f=$('#fw').files[0];if(!f)return;if(!confirm('Firmware feltöltése? A kar leáll és újraindul.'))return;
   const x=new XMLHttpRequest(),p=$('#fwp');p.hidden=false;

@@ -141,6 +141,36 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
     out.cmd = Cmd::MOVEJ;
     return true;
   }
+  if (eq(c, "movel")) {
+    if (argc != 7 && argc != 8) { err = "movel x y z rx ry rz [mm/s]"; return false; }
+    for (int i = 0; i < 6; i++)
+      if (!toF(argv[1 + i], out.angles[i])) { err = "ervenytelen ertek"; return false; }
+    if (argc == 8 && (!toF(argv[7], out.speed) || out.speed <= 0 || out.speed > 500)) {
+      err = "a sebesseg 0-500 mm/s";
+      return false;
+    }
+    out.cmd = Cmd::MOVEL;
+    return true;
+  }
+  if (eq(c, "jogl")) {
+    static const char *const AX[6] = {"x", "y", "z", "rx", "ry", "rz"};
+    int ax = -1;
+    if (argc >= 2)
+      for (int i = 0; i < 6; i++)
+        if (eq(argv[1], AX[i])) ax = i;
+    if ((argc != 3 && argc != 4) || ax < 0 || !toF(argv[2], out.value)) {
+      err = "jogl <x|y|z|rx|ry|rz> <mm|fok> [mm/s]";
+      return false;
+    }
+    if (out.value > 500 || out.value < -500) { err = "a lepes legfeljebb 500"; return false; }
+    if (argc == 4 && (!toF(argv[3], out.speed) || out.speed <= 0 || out.speed > 500)) {
+      err = "a sebesseg 0-500 mm/s";
+      return false;
+    }
+    out.joint = static_cast<int8_t>(ax);
+    out.cmd = Cmd::JOGL;
+    return true;
+  }
   if (eq(c, "arm")) {
     if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "arm 0|1"; return false; }
     out.cmd = Cmd::ARM;
