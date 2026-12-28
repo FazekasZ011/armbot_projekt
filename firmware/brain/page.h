@@ -192,7 +192,7 @@ function fkPose(q){
 const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function parts(){
   const z2=kin.ax[1].p[2],z3=kin.ax[2].p[2],z4=kin.ax[3].p[2],y5=kin.ax[4].p[1],z6=kin.ax[5].p[2],ty=kin.p0[1];
-  const O='#e6ff00',D='#3b3b40',G='#6a6a72',K='#26262a';
+  const O='#17b8d1',D='#3b3b40',G='#6a6a72',K='#26262a';
   return[
    {k:0,c:D,a:[0,0,0],b:[0,0,12],r:64},{k:0,c:G,a:[0,0,12],b:[0,0,70],r:46},
    {k:1,c:O,a:[0,0,70],b:[0,0,z2],r:40},{k:1,c:D,a:[0,-50,z2],b:[0,50,z2],r:44},
@@ -228,7 +228,8 @@ const FS='precision mediump float;varying vec3 vN;uniform vec3 uC;uniform float 
  'float d=max(dot(n,L1),0.)*.8+max(dot(n,L2),0.)*.35+max(dot(n,L3),0.)*.2;'+
  'vec3 H=normalize(L1+vec3(0.,0.,1.));float s=pow(max(dot(n,H),0.),uSpec)*.6;float rim=pow(1.-n.z,3.)*.3;'+
  'gl_FragColor=vec4(uC*(.25+.2*(.5+.5*n.y)+d)+vec3(s+rim),1.);}';
-const MCOL=[[.10,.10,.11,60],[.90,1.0,.0,30],[.26,.26,.28,40]];
+const MYEL=[.90,1.0,.0,30];  /* a markoló ujjai neonsárgák */
+const MCOL=[[.10,.10,.11,60],[.0,.72,.82,30],[.26,.26,.28,40]];
 function glInit(){
   try{
     const c=$('#gl'),g=c.getContext&&c.getContext('webgl',{antialias:true,alpha:false});
@@ -282,7 +283,7 @@ function drawGL(f){
   g.bindBuffer(g.ARRAY_BUFFER,glc.gb);g.enableVertexAttribArray(glc.aP);g.vertexAttribPointer(glc.aP,3,g.FLOAT,false,0,0);g.disableVertexAttribArray(glc.aN);
   g.drawArrays(g.LINES,0,glc.gn);g.uniform1f(u.uLine,0);
   const dd=(100-(grVis==null?100:grVis))/100*GRS;
-  meshB.forEach(b=>{const[R,p]=gripXf(f,b.k,dd),m=MCOL[b.c]||MCOL[0];
+  meshB.forEach(b=>{const[R,p]=gripXf(f,b.k,dd),m=b.k>=7&&b.c===1?MYEL:MCOL[b.c]||MCOL[0];
     g.uniformMatrix3fv(u.uR,false,cm(R));g.uniform3f(u.uT,p[0],p[1],p[2]);g.uniform3f(u.uC,m[0],m[1],m[2]);g.uniform1f(u.uSpec,m[3]);
     g.bindBuffer(g.ARRAY_BUFFER,b.pb);g.enableVertexAttribArray(glc.aP);g.vertexAttribPointer(glc.aP,3,g.FLOAT,false,0,0);
     g.bindBuffer(g.ARRAY_BUFFER,b.nb);g.enableVertexAttribArray(glc.aN);g.vertexAttribPointer(glc.aN,3,g.FLOAT,false,0,0);

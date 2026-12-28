@@ -1,7 +1,7 @@
 # Változások
 
-## v0.11.2
-- A kar kiemelő színe neonsárga (a korábbi cián helyett), a 3D nézetben és az egyszerű rajzon is.
+## v0.11.3
+- A kar kiemelő színe cián marad, csak a markoló ujjai neonsárgák.
 - A "Tengelyek" gombbal a TCP koordináta-jele (pont és X/Y/Z nyilak) ki-be kapcsolható; a beállítást a böngésző megjegyzi.
 
 ## v0.11.1 – Markoló a 3D nézetben (roadmap v0.10.2)
