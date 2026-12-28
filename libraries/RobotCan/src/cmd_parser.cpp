@@ -112,6 +112,7 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
   if (eq(c, "help")) { out.cmd = Cmd::HELP; return true; }
 
   if (eq(c, "sync")) { out.cmd = Cmd::SYNC; return true; }
+  if (eq(c, "ref")) { out.cmd = Cmd::REF; return true; }
   if (eq(c, "mode")) {
     if (argc != 2 || (!eq(argv[1], "virtual") && !eq(argv[1], "physical"))) { err = "mode virtual|physical"; return false; }
     out.cmd = Cmd::MODE;

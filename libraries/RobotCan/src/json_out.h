@@ -11,6 +11,7 @@ struct AxisSnap {
   uint8_t status;  // MKS futási állapot (0xF1)
   float deg;      // fizikai szög
   float virt;     // virtuális szög
+  bool ref;       // referenciázott (a nullpont ismert, fizikai mozgás engedett)
 };
 
 // Mind a nullával tér vissza, ha nem fér a pufferbe; különben az írt karakterek száma.

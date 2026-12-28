@@ -1,4 +1,4 @@
-// v0.5.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.5.1 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
@@ -28,6 +28,7 @@ struct AxisState {
   uint32_t nextTry = 0;
 };
 static AxisState S[NUM_AXES];
+static bool refd[NUM_AXES];  // referenciázott: a nullpont ismert (bekapcsolás után mindig hamis)
 
 static bool virt = true;  // indulás: virtuális mód
 static float vdeg[NUM_AXES], vtgt[NUM_AXES], vspd[NUM_AXES];  // virtuális szög, cél, sebesség (fok/s)
@@ -123,6 +124,10 @@ static bool moveJoint(size_t j, float target, float dps) {
     say("J%u offline.", static_cast<unsigned>(j + 1));
     return false;
   }
+  if (!refd[j]) {
+    say("J%u nincs referenciazva: elobb Referencia felvetel (ref).", static_cast<unsigned>(j + 1));
+    return false;
+  }
   float rpm = axes[j]->rpmForDegPerSec(dps);
   if (rpm < 1.0f) rpm = 1.0f;
   if (rpm > 3000.0f) rpm = 3000.0f;
@@ -150,6 +155,13 @@ static float moveAll(const float *tgt, float dps) {
     }
     skip[i] = !virt && !S[i].online;
     if (skip[i]) say("J%u offline, kihagyva.", static_cast<unsigned>(i + 1));
+  }
+  if (!virt) {
+    for (size_t i = 0; i < NUM_AXES; i++)
+      if (!skip[i] && !refd[i]) {
+        say("J%u nincs referenciazva: elobb Referencia felvetel (ref).", static_cast<unsigned>(i + 1));
+        return -1;
+      }
   }
   float T = 0.05f;
   for (size_t i = 0; i < NUM_AXES; i++) {
@@ -295,7 +307,8 @@ static void execute(const Command &c, bool fromWs) {
       break;
     case Cmd::SYNC:
       for (size_t i = 0; i < NUM_AXES; i++)
-        if (S[i].online) vdeg[i] = vtgt[i] = S[i].deg;
+        if (S[i].online && refd[i]) vdeg[i] = vtgt[i] = S[i].deg;
+        else say("J%u kihagyva (offline vagy nincs referenciazva).", static_cast<unsigned>(i + 1));
       say("Virtualis szogek a fizikaihoz igazitva.");
       break;
     case Cmd::ARM:
@@ -340,7 +353,26 @@ static void execute(const Command &c, bool fromWs) {
       if (physicalOnly("zero")) break;
       if (!S[j].online) { say("J%u offline.", static_cast<unsigned>(j + 1)); break; }
       const AxisResult r = axes[j]->setZero();
-      say(r == AxisResult::OK ? "J%u nullpont beallitva." : "J%u nullazas hiba.", static_cast<unsigned>(j + 1));
+      if (r == AxisResult::OK) refd[j] = true;
+      say(r == AxisResult::OK ? "J%u nullpont beallitva (referenciazva)." : "J%u nullazas hiba.", static_cast<unsigned>(j + 1));
+      break;
+    }
+    case Cmd::REF: {
+      if (physicalOnly("ref")) break;
+      seqAbort("referencia felvetel");
+      int ok = 0, skipped = 0;
+      for (size_t i = 0; i < NUM_AXES; i++) {
+        if (!S[i].online) { skipped++; continue; }
+        if (S[i].st != 1) { say("J%u mozog, a referencia nem vehet fel.", static_cast<unsigned>(i + 1)); continue; }
+        if (axes[i]->setZero() == AxisResult::OK) {
+          refd[i] = true;
+          S[i].deg = 0;
+          ok++;
+        } else {
+          say("J%u nullazas hiba.", static_cast<unsigned>(i + 1));
+        }
+      }
+      say("Referencia: %d izulet referenciazva%s. A jelenlegi allas a 0 fok.", ok, skipped ? ", az offline kihagyva" : "");
       break;
     }
     case Cmd::MOVE:
@@ -409,7 +441,7 @@ static void execute(const Command &c, bool fromWs) {
       rebootAt = millis() + 500;
       break;
     case Cmd::HELP:
-      say("mode virtual|physical | arm 0|1 | estop | stop <j|all> | home [dps] | sync | ping");
+      say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [dps] | sync | ping");
       say("move j fok [dps] | jog j fok [dps] | movej a1..aN [dps] | seq run|loop <nev> | seq stop");
       say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j attetel inv min max rpm acc | wifi ssid|jelszo | wifi? | reboot");
       break;
@@ -440,12 +472,16 @@ static void pollAxes(uint32_t now) {
         s.nextTry = now + 2000;
       } else if (++s.fails >= 3) {
         s.online = false;
+        refd[i] = false;
         s.nextTry = now + 2000;
-        say("J%u offline.", static_cast<unsigned>(i + 1));
+        say("J%u offline, a referencia elveszett.", static_cast<unsigned>(i + 1));
       }
       continue;
     }
-    if (!s.online) say("J%u online.", static_cast<unsigned>(i + 1));
+    if (!s.online) {
+      refd[i] = false;  // újraindult motor: a nullpontja ismeretlen
+      say("J%u online (referencia felvetel szukseges).", static_cast<unsigned>(i + 1));
+    }
     s.online = true;
     s.fails = 0;
     s.deg = deg;
@@ -463,7 +499,7 @@ static void pollAxes(uint32_t now) {
 static void broadcastStatus() {
   AxisSnap snaps[NUM_AXES];
   for (size_t i = 0; i < NUM_AXES; i++)
-    snaps[i] = AxisSnap{cfgs[i].id, S[i].online, S[i].en, S[i].st, S[i].deg, vdeg[i]};
+    snaps[i] = AxisSnap{cfgs[i].id, S[i].online, S[i].en, S[i].st, S[i].deg, vdeg[i], refd[i]};
   static_assert(NUM_AXES == KIN_JOINTS, "a kinematikai modell 6 izuletre keszult");
   float q[NUM_AXES];
   for (size_t i = 0; i < NUM_AXES; i++) q[i] = curAngle(i);

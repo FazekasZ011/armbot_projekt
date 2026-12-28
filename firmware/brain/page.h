@@ -54,12 +54,13 @@ canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
 <h1>Armold</h1>
 <span id="conn" class="pill bad">nincs kapcsolat</span>
 <span id="robot" class="pill">Robot: -</span>
+<span id="refchip" class="pill" hidden>Ref: -</span>
 <span id="net" class="mut"></span>
 </header>
 <main>
 <section class="card">
 <div class="seg"><button id="mphys">PHYSICAL</button><button id="mvirt" class="act">VIRTUAL</button></div>
-<div class="row"><button id="arm" hidden>ARM: ki</button><button id="home">Reset to Home</button><button id="sync">Sync to Physical</button></div>
+<div class="row"><button id="ref" class="pri" hidden>Referencia felvétel</button><button id="arm" hidden>ARM: ki</button><button id="home">Reset to Home</button><button id="sync">Sync to Physical</button></div>
 <div class="mut" id="modehint"></div>
 </section>
 <section class="card"><h2>Kar és TCP <span class="mut">(húzd a képet a forgatáshoz)</span></h2>
@@ -154,11 +155,12 @@ window.addEventListener('pointerup',()=>{dragCv=null});
 $('#cv').onpointermove=e=>{if(!dragCv)return;az+=(e.clientX-dragCv[0])*0.01;elv=Math.max(0,Math.min(1.4,elv+(e.clientY-dragCv[1])*0.01));dragCv=[e.clientX,e.clientY];drawArm()};
 /* ---- mód ---- */
 function setMode(v){virt=v;$('#mvirt').classList.toggle('act',v);$('#mphys').classList.toggle('act',!v);
-  $('#arm').hidden=v;$('#sync').hidden=!v;
-  $('#modehint').textContent=v?'Virtual: a kar nem mozog, a felület szimulál. Mozgatás előtt kapcsolj Physical módba.':'Physical: a motorok mozognak, de csak ARM után. A vészleállító kéznél legyen.'}
+  $('#arm').hidden=v;$('#ref').hidden=v;$('#refchip').hidden=v;$('#sync').hidden=!v;
+  $('#modehint').textContent=v?'Virtual: a kar nem mozog, a felület szimulál. Mozgatás előtt kapcsolj Physical módba.':'Physical: a motorok mozognak, de csak referenciafelvétel és ARM után. A vészleállító kéznél legyen.'}
 $('#mvirt').onclick=()=>send('mode virtual');
 $('#mphys').onclick=()=>{if(confirm('Physical mód: a motorok mozoghatnak (ARM után). Folytatod?'))send('mode physical')};
 $('#arm').onclick=()=>send('arm '+(armed?0:1));
+$('#ref').onclick=()=>{if(confirm('A kar most ismert nullhelyzetben áll (függőleges, minden ízület 0°)?\nA jelenlegi helyzet lesz a 0°.'))send('ref')};
 $('#home').onclick=()=>send('home '+gspeed());
 $('#sync').onclick=()=>send('sync');
 $('#estop').onclick=()=>send('estop');
@@ -219,13 +221,13 @@ function onStatus(m){
   setMode(!!m.mode);armed=!!m.armed;
   const b=$('#arm');b.textContent='ARM: '+(armed?'be':'ki');b.className=armed?'on':'';
   $('#seqinfo').textContent=m.seq&&m.seq.n>0?`· szekvencia: ${m.seq.i}/${m.seq.n}`:'';
-  let on=0;
+  let on=0,rf=0;
   m.axes.forEach((a,i)=>{
-    ang[i]=virt?a.v:a.d;if(a.on)on++;
+    ang[i]=virt?a.v:a.d;if(a.on)on++;if(a.on&&a.rf)rf++;
     const r=rows[i];if(r&&drag!==i){r.s.value=ang[i];r.v.textContent=ang[i].toFixed(1)+'°'}
     const c=cards[i];if(!c)return;
     c.dot.className='dot'+(a.on?' on':'');c.a.textContent=a.d.toFixed(2);
-    c.st.textContent=a.on?(SN[a.s]||a.s)+(a.en?'':' · letiltva'):'offline';
+    c.st.textContent=a.on?(SN[a.s]||a.s)+(a.en?'':' · letiltva')+(a.rf||virt?'':' · nincs ref.'):'offline';
     c.enOn=!!a.en;c.en.textContent=a.en?'Disable':'Enable';c.en.className='en'+(a.en?' on':'');
     c.learning=m.learn.id===a.id;c.learn.className='learn'+(c.learning?' on':'');
     c.learn.textContent=c.learning?'Tanítás vége':'Tanítás';
@@ -233,6 +235,7 @@ function onStatus(m){
   });
   if(m.tcp)setTcp(m.tcp);drawArm();
   $('#robot').textContent=`Robot: ${on}/${m.axes.length} online`;$('#robot').className='pill'+(on?' ok':' bad');
+  const rc=$('#refchip');rc.textContent=`Ref: ${rf}/${on}`;rc.className='pill'+(on&&rf===on?' ok':' bad');
 }
 function onLearned(m){learned[m.id]=m;const c=cards[m.id-1];if(!c)return;c.apply.hidden=false;
   c.lr.textContent=`tanított: ${m.min.toFixed(1)}° … ${m.max.toFixed(1)}° (alkalmazás a Beállításoknál)`}

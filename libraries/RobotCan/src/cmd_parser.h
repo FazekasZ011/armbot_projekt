@@ -6,7 +6,7 @@
 // Szöveges parancsok (soros port, WebSocket, később ROS-híd). Ízületek számozása 1-től.
 enum class Cmd : uint8_t {
   PING, ARM, ESTOP, STOP, ENABLE, ZERO, MOVE, JOG, LEARN, CFG_GET, CFG_SET, WIFI_SET, WIFI_GET, REBOOT, HELP,
-  MODE, MOVEJ, HOME, SYNC, SEQ_RUN, SEQ_STOP
+  MODE, MOVEJ, HOME, SYNC, SEQ_RUN, SEQ_STOP, REF
 };
 
 constexpr size_t MAX_JOINTS = 8;

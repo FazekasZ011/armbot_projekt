@@ -63,6 +63,8 @@ int main() {
   assert(parse("MODE Physical", c, err) && c.flag == 0);
   assert(!parse("mode auto", c, err));
   assert(parse("sync", c, err) && c.cmd == Cmd::SYNC);
+  assert(parse("ref", c, err) && c.cmd == Cmd::REF);
+  assert(parse("REF \r\n", c, err) && c.cmd == Cmd::REF);
   assert(parse("home", c, err) && c.cmd == Cmd::HOME && c.speed == 0);
   assert(parse("home 30", c, err) && c.speed == 30.0f);
   assert(!parse("home 0", c, err));

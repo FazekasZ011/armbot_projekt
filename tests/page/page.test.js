@@ -16,7 +16,7 @@ const feed=o=>sock.onmessage({data:JSON.stringify(o)});
 const click=s=>d.querySelector(s).click();
 const tick=()=>new Promise(r=>setTimeout(r,10));
 const axes=(f)=>[1,2,3,4,5,6].map(i=>f(i));
-const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},tcp:[0,25.9,581.5,-90,0,0],axes:axes(fn),...extra});
+const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:{id:0,min:0,max:0},tcp:[0,25.9,581.5,-90,0,0],axes:axes(fn).map(a=>({rf:1,...a})),...extra});
 (async()=>{
   await tick();
   assert.strictEqual(sock.url,'ws://armold.local/ws');
@@ -45,7 +45,7 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   // virtuális mód: v értékek látszanak, ARM rejtett, Sync látszik
   feed(st(1,0,i=>({id:i,on:i===1?1:0,en:1,s:1,d:9.99,v:i===1?12.5:0})));
   assert(d.querySelector('#mvirt').classList.contains('act'));
-  assert(d.querySelector('#arm').hidden && !d.querySelector('#sync').hidden);
+  assert(d.querySelector('#arm').hidden && !d.querySelector('#sync').hidden&&d.querySelector('#ref').hidden&&d.querySelector('#refchip').hidden);
   assert.strictEqual(r1.querySelector('.val').textContent,'12.5°');
   assert.strictEqual(d.querySelector('#robot').textContent,'Robot: 1/6 online');
   assert.deepStrictEqual([0,1,2,3,4,5].map(i=>d.querySelector('#t'+i).textContent),['+0.0','+25.9','+581.5','-90.0','+0.0','+0.0']);
@@ -56,6 +56,15 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   assert(d.querySelector('#mphys').classList.contains('act'));
   assert(!d.querySelector('#arm').hidden && d.querySelector('#sync').hidden);
   assert.strictEqual(r1.querySelector('.val').textContent,'10.0°');
+  assert(!d.querySelector('#ref').hidden&&!d.querySelector('#refchip').hidden);
+  assert.strictEqual(d.querySelector('#refchip').textContent,'Ref: 6/6');
+  click('#ref');assert.strictEqual(sent.pop(),'ref');
+  feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0,rf:i<=2?1:0})));
+  assert.strictEqual(d.querySelector('#refchip').textContent,'Ref: 2/6');
+  assert(d.querySelector('#refchip').classList.contains('bad'));
+  assert(d.querySelectorAll('#joints .sub')[2].querySelector('.st').textContent.includes('nincs ref'));
+  assert(!d.querySelectorAll('#joints .sub')[0].querySelector('.st').textContent.includes('nincs ref'));
+  feed(st(0,0,i=>({id:i,on:1,en:1,s:1,d:9.99,v:50})));
   click('#arm');assert.strictEqual(sent.pop(),'arm 1');
   feed(st(0,1,i=>({id:i,on:1,en:1,s:1,d:0,v:0})));
   assert.strictEqual(d.querySelector('#arm').textContent,'ARM: be');

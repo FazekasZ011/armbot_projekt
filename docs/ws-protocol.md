@@ -7,7 +7,8 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 | Parancs | Jelentés |
 |---|---|
 | `mode virtual\|physical` | Virtual (alap, indításkor): a kar nem mozog, az ESP szimulálja az ízületeket. Physical: valódi mozgás ARM után |
-| `sync` | virtuális szögek := fizikai szögek |
+| `ref` | referenciafelvétel: a jelenlegi állás lesz a 0° minden online ízületen (csak Physical, a kar ismert nullhelyzetben álljon). Referencia nélkül nincs fizikai mozgás |
+| `sync` | virtuális szögek := fizikai szögek (csak a referenciázott, online ízületeken) |
 | `home [fok/s]` | minden ízület a 0°-ra (szinkronizáltan) |
 | `movej <a1>..<aN> [fok/s]` | minden ízület a megadott szögre, egyszerre érkeznek meg |
 | `seq run\|loop <név>` | mentett szekvencia futtatása (egyszer / ismétlődően) |
@@ -29,7 +30,7 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 
 ## Események (JSON, WebSocket)
 - `{"t":"st","mode":0|1,"armed":0|1,"cl":<kliensek>,"seq":{"i":<lépés>,"n":<lépésszám>},"learn":{...},"axes":[{"id","on","en","s","d","v"}]}`, 10 Hz.
-  `mode` 1 = virtual, `on` online, `en` enable, `s` MKS futási állapot (1 = áll), `d` fizikai ízületi szög, `v` virtuális szög (fokban).
+  `mode` 1 = virtual, `on` online, `en` enable, `s` MKS futási állapot (1 = áll), `d` fizikai ízületi szög, `v` virtuális szög (fokban), `rf` 1 = referenciázott.
 - Az állapotüzenet `tcp` mezője: `[x,y,z,rx,ry,rz]` mm és fok (az aktív mód szögeiből).
 - `{"t":"kin","ax":[...],"r0":[..9..],"p0":[..],"draw":[{"p":[..],"k":..}]}`: kinematikai modell (a `cfg?` válasza része), lásd `docs/kinematics.md`.
 - `{"t":"cfg","axes":[{"id","gear","inv","min","max","rpm","acc"}]}`
