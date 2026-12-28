@@ -19,11 +19,14 @@ static bool sensorOk = false;
 static float ampsMa = 0;  // szűrt áram
 static uint16_t lastUs = 0xFFFF;
 
+static uint8_t inaAddr = INA_ADDR;
+static uint32_t inaRetryAt = 0;
+
 static bool inaRead(int16_t &raw) {
-  Wire.beginTransmission(INA_ADDR);
+  Wire.beginTransmission(inaAddr);
   Wire.write(0x01);  // söntfeszültség, 10 µV/bit
   if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(static_cast<int>(INA_ADDR), 2) != 2) return false;
+  if (Wire.requestFrom(static_cast<int>(inaAddr), 2) != 2) return false;
   const int hi = Wire.read(), lo = Wire.read();
   raw = static_cast<int16_t>((hi << 8) | lo);
   return true;
@@ -91,6 +94,22 @@ void setup() {
     Serial.println("TWAI inditasi hiba.");
     while (true) delay(1000);
   }
+  // I2C-scan: megmutatja, mi válaszol a buszon (az INA219 címe 0x40..0x4F, az A0/A1 jumperektől függ)
+  Serial.printf("I2C scan (SDA GPIO%d, SCL GPIO%d):", PIN_SDA, PIN_SCL);
+  int found = 0;
+  bool inaFound = false;
+  for (uint8_t a = 0x08; a < 0x78; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      Serial.printf(" 0x%02X", a);
+      found++;
+      if (!inaFound && a >= 0x40 && a <= 0x4F) { inaAddr = a; inaFound = true; }
+    }
+  }
+  if (!found) Serial.print(" semmi nem valaszol (kabelezes / tap / pull-up?)");
+  Serial.println();
+  if (inaFound) Serial.printf("INA219 cim: 0x%02X\n", inaAddr);
+  else Serial.println("Nincs INA219 (0x40-0x4F): az aramfigyeles ki van kapcsolva, a tobbi mukodik.");
   Serial.println("Gripper kesz (CAN ID 10). Servo nincs hajtva az elso parancsig.");
 }
 
@@ -118,13 +137,16 @@ void loop() {
   if (now - lastTick >= LOOP_MS) {
     lastTick = now;
     int16_t raw;
-    if (inaRead(raw)) {
+    if (!sensorOk && now < inaRetryAt) {
+      // hibás szenzor: ritkán próbáljuk újra, hogy ne árasszuk el a buszt
+    } else if (inaRead(raw)) {
       sensorOk = true;
       const float ma = fabsf(static_cast<float>(raw)) * 10.0f / SHUNT_MOHM;
       ampsMa += 0.4f * (ma - ampsMa);
     } else {
       sensorOk = false;
       ampsMa = 0;
+      inaRetryAt = now + 1000;
     }
     ctl.update(now, static_cast<uint16_t>(ampsMa), sensorOk);
     writeServo(ctl.servoUs());

@@ -1,4 +1,4 @@
-// v0.10.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.10.1 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
@@ -61,6 +61,8 @@ static SeqStep seqSteps[SEQ_MAX_STEPS];
 static int seqN = 0, seqIdx = 0;
 static bool seqLoop = false;
 static uint32_t seqDeadline = 0, seqPauseUntil = 0;
+static bool seqGripWait = false;  // a lépés markolómozgására várunk
+static uint32_t seqGripDeadline = 0;
 
 // Lineáris (derékszögű) mozgás: a TCP egyenes pályán halad, tick-enként IK adja az ízületi célokat.
 static bool linActive = false;
@@ -103,6 +105,7 @@ static float maxDps(size_t i) { return cfgs[i].maxRpm * 6.0f / cfgs[i].gearRatio
 static void seqAbort(const char *why) {
   if (seqPhase != SeqPhase::IDLE) {
     seqPhase = SeqPhase::IDLE;
+    seqGripWait = false;
     seqN = seqIdx = 0;
     say("Szekvencia leallitva: %s", why);
   }
@@ -359,6 +362,9 @@ static void linTick(uint32_t now) {
   }
 }
 
+static bool doGrip(const Command &c);
+static bool gripBusy();
+
 static bool seqBeginStep() {
   const SeqStep &st = seqSteps[seqIdx];
   const float T = moveAll(st.a, st.dps);
@@ -417,8 +423,22 @@ static void seqTick(uint32_t now) {
     if (reached(seqSteps[seqIdx].a) || now > seqDeadline) {
       seqPhase = SeqPhase::PAUSING;
       seqPauseUntil = now + seqSteps[seqIdx].pauseMs;
+      if (seqSteps[seqIdx].grip >= 0) {  // a markoló a pozíció elérésekor mozdul
+        Command gc{};
+        gc.cmd = Cmd::GRIP;
+        gc.value = seqSteps[seqIdx].grip;
+        if (!doGrip(gc)) {
+          seqAbort("gripper hiba");
+          return;
+        }
+        seqGripWait = true;
+        seqGripDeadline = now + 6000;
+      }
     }
+  } else if (seqGripWait && gripBusy() && now < seqGripDeadline) {
+    return;  // a markoló még mozog: a következő lépés vár
   } else if (now >= seqPauseUntil) {
+    seqGripWait = false;
     if (++seqIdx >= seqN) {
       if (!seqLoop) {
         seqPhase = SeqPhase::IDLE;
@@ -495,7 +515,9 @@ static void pollGripper(uint32_t now) {
   gripNotify(s.flags);
 }
 
-static void doGrip(const Command &c) {
+static bool gripBusy() { return virt ? fabsf(vgTgt - vgPos) > 0.01f : (G.online && G.st.moving()); }
+
+static bool doGrip(const Command &c) {
   if (virt) {
     if (c.flag == 0) {
       vgTgt = c.value;
@@ -503,15 +525,15 @@ static void doGrip(const Command &c) {
     } else {
       vgTgt = vgPos;
     }
-    return;
+    return true;
   }
   if (c.flag == 0 && !armed) {
     say("Nincs engedelyezve a mozgas (ARM).");
-    return;
+    return false;
   }
   if (!G.online) {
     say("Gripper offline.");
-    return;
+    return false;
   }
   mks::Frame fr;
   if (c.flag == 1) fr = grip::makeRelease();
@@ -521,9 +543,10 @@ static void doGrip(const Command &c) {
   if (gripRequest(fr, s)) {
     G.st = s;
     gripNotify(s.flags);
-  } else {
-    say("Gripper nem valaszol.");
+    return true;
   }
+  say("Gripper nem valaszol.");
+  return false;
 }
 
 static bool physicalOnly(const char *what) {

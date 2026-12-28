@@ -101,7 +101,7 @@ details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 <div class="row"><span class="mut">sebesség</span><input id="gsp" type="number" min="1" max="360" value="20"><span class="mut">°/s</span></div>
 <div id="rows"></div></section>
 <section class="card"><h2>Mentett pozíciók</h2>
-<div class="row"><input id="pname" class="w" placeholder="Név" maxlength="23"><input id="pfolder" class="w" placeholder="Mappa (nem kötelező)" list="folders" maxlength="23"><datalist id="folders"></datalist><button id="psave" class="pri">Pozíció mentése</button></div>
+<div class="row"><input id="pname" class="w" placeholder="Név" maxlength="23"><input id="pfolder" class="w" placeholder="Mappa (nem kötelező)" list="folders" maxlength="23"><datalist id="folders"></datalist><label class="mut"><input type="checkbox" id="pgrip"> markoló állapota is</label><button id="psave" class="pri">Pozíció mentése</button></div>
 <div id="plist"></div></section>
 <section class="card"><h2>Szekvenciák</h2>
 <div id="slist"></div>
@@ -403,9 +403,9 @@ function onLearned(m){learned[m.id]=m;const c=cards[m.id-1];if(!c)return;c.apply
   c.lr.textContent=`tanított: ${m.min.toFixed(1)}° … ${m.max.toFixed(1)}° (alkalmazás a Beállításoknál)`}
 function onNet(m){$('#net').textContent=`${m.mode} ${m.ip}`;$('#netinfo').textContent=`Mód: ${m.mode} · SSID: ${m.ssid} · IP: ${m.ip}`}
 /* ---- mentett adatok (pozíciók, szekvenciák) ---- */
-const posText=()=>positions.map(p=>`${p.name}|${p.folder}|${p.a.map(x=>x.toFixed(2)).join(',')}`).join('\n');
+const posText=()=>positions.map(p=>`${p.name}|${p.folder}|${p.a.map(x=>x.toFixed(2)).join(',')}${p.g!=null?','+p.g:''}`).join('\n');
 const seqText=()=>seqs.map(s=>`${s.name}|${s.steps.map(t=>`${t.pos}:${t.dps}:${t.pause}`).join(';')}`).join('\n');
-function parsePos(t){return t.split('\n').filter(l=>l.trim()).map(l=>{const [n,f,a]=l.trim().split('|');return{name:n,folder:f||'',a:(a||'').split(',').map(Number)}})}
+function parsePos(t){return t.split('\n').filter(l=>l.trim()).map(l=>{const [n,f,a]=l.trim().split('|');const v=(a||'').split(',').map(Number),nj=cfg.length||6;return{name:n,folder:f||'',a:v.slice(0,nj),g:v.length>nj?v[nj]:null}})}
 function parseSeq(t){return t.split('\n').filter(l=>l.trim()).map(l=>{const [n,st]=l.trim().split('|');
   return{name:n,steps:(st||'').split(';').filter(Boolean).map(x=>{const [p,d,w]=x.split(':');return{pos:p,dps:+d,pause:+w}})}})}
 async function loadData(){
@@ -423,8 +423,8 @@ function renderPos(){
     box.appendChild(el('div',f||'(mappa nélkül)','mut fh'));
     if(f){const o=document.createElement('option');o.value=f;dl.appendChild(o)}
     groups[f].forEach(i=>{const p=positions[i],r=el('div',null,'prow');
-      r.appendChild(el('span',p.name,'pn'));r.appendChild(el('span',p.a.map(x=>x.toFixed(0)).join('  '),'mut pa'));
-      const g=el('button','Go','pri');g.onclick=()=>send(`movej ${p.a.join(' ')} ${gspeed()}`);
+      r.appendChild(el('span',p.name,'pn'));r.appendChild(el('span',p.a.map(x=>x.toFixed(0)).join('  ')+(p.g!=null?'  ·  markoló '+p.g+'%':''),'mut pa'));
+      const g=el('button','Go','pri');g.onclick=()=>{send(`movej ${p.a.join(' ')} ${gspeed()}`);if(p.g!=null)grSend(p.g)};
       const d=el('button','Töröl');d.onclick=()=>{if(confirm('Törlöd: '+p.name+'?')){positions.splice(i,1);saveData('positions');renderPos();if(editing)renderEd()}};
       r.append(g,d);box.appendChild(r)});
   });
@@ -433,7 +433,7 @@ function renderPos(){
 $('#psave').onclick=()=>{
   const n=clean($('#pname').value);if(!n){alert('Adj nevet a pozíciónak.');return}
   if(!cfg.length||ang.length!==cfg.length){alert('Még nincs szögadat.');return}
-  const p={name:n,folder:clean($('#pfolder').value),a:ang.map(x=>+x.toFixed(2))};
+  const p={name:n,folder:clean($('#pfolder').value),a:ang.map(x=>+x.toFixed(2)),g:$('#pgrip').checked&&grNow!=null?grNow:null};
   const i=positions.findIndex(q=>q.name===n);if(i>=0)positions[i]=p;else positions.push(p);
   saveData('positions');renderPos();$('#pname').value='';
 };
@@ -486,7 +486,9 @@ $('#sstop').onclick=()=>send('seq stop');
 $('#wsave').onclick=()=>{const s=$('#ssid').value.trim();if(!s)return;send(`wifi ${s}|${$('#wpass').value}`)};
 /* ---- markoló ---- */
 const GF={1:'mozog',2:'tárgy megfogva',4:'TÚLÁRAM',8:'elengedve',16:'nincs áramérzékelő'};
+let grNow=null;
 function onGrip(g){
+  grNow=g.on?g.t:null;
   const st=$('#grst');
   if(!g.on){st.textContent='offline';st.className='pill bad';$('#grma').textContent='';return}
   const t=[1,2,4,8,16].filter(b=>g.f&b).map(b=>GF[b]);

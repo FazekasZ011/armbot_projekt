@@ -21,7 +21,7 @@ bool findRecord(const char *text, const char *name, const char *&rec, size_t &le
   return false;
 }
 
-bool parsePositionRecord(const char *rec, size_t len, float *angles, size_t n) {
+bool parsePositionRecord(const char *rec, size_t len, float *angles, size_t n, float *grip) {
   const char *p = rec, *end = rec + len;
   for (int bars = 0; bars < 2; bars++) {  // név| mappa|
     while (p < end && *p != '|') p++;
@@ -46,7 +46,15 @@ bool parsePositionRecord(const char *rec, size_t len, float *angles, size_t n) {
       s++;
     }
   }
-  return *s == 0;
+  if (grip) *grip = -1.0f;
+  if (*s == 0) return true;
+  if (!grip || *s != ',') return false;
+  s++;
+  char *e;
+  const double g = strtod(s, &e);
+  if (e == s || *e || !(g >= 0 && g <= 100)) return false;
+  *grip = static_cast<float>(g);
+  return true;
 }
 
 int parseSequenceRecord(const char *rec, size_t len, const char *positionsText, size_t nJoints, SeqStep *out,
@@ -75,7 +83,7 @@ int parseSequenceRecord(const char *rec, size_t len, const char *positionsText, 
       SeqStep st{};
       const char *prec;
       size_t plen;
-      if (!findRecord(positionsText, pname, prec, plen) || !parsePositionRecord(prec, plen, st.a, nJoints)) {
+      if (!findRecord(positionsText, pname, prec, plen) || !parsePositionRecord(prec, plen, st.a, nJoints, &st.grip)) {
         err = "ismeretlen pozicio";
         return -1;
       }

@@ -115,6 +115,16 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   // nevet kérő riasztás
   d.querySelector('#pname').value='';click('#psave');assert(alerts.pop().includes('nevet'));
 
+  // pozíció markolóval
+  feed({...st(1,0,i=>({id:i,on:1,en:1,s:1,d:0,v:0})),gr:{on:1,p:60,t:0,ma:0,f:0}});
+  d.querySelector('#pname').value='Fog';d.querySelector('#pgrip').checked=true;calls.length=0;click('#psave');await tick();
+  const post2=calls.find(c=>c.o&&c.o.method==='POST'&&c.u==='/data/positions');
+  assert(post2.o.body.includes('Fog|Munka|0.00,0.00,0.00,0.00,0.00,0.00,0'),post2.o.body);
+  assert(d.querySelector('#plist').textContent.includes('markoló 0%'));
+  const go2=[...d.querySelectorAll('#plist .prow')].find(r=>r.textContent.includes('Fog')).querySelector('button.pri');
+  sent.length=0;go2.click();assert.strictEqual(sent.shift(),'movej 0 0 0 0 0 0 20');assert(sent.shift().startsWith('grip 0 '));
+  d.querySelector('#pgrip').checked=false;
+
   // szekvencia szerkesztő
   click('#snew');
   d.querySelector('#sname').value='Korbe';d.querySelector('#sname').dispatchEvent(new w.Event('input'));

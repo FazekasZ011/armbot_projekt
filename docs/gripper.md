@@ -29,5 +29,11 @@ A söntellenállás alapértéke 100 mOhm (`SHUNT_MOHM`), ellenőrizd a modulodo
 
 ## Ismert korlátok
 - A pozíció tervezett érték, nem mért. Tárgy fogásakor a tényleges ujjállás eltér a kijelzettől.
-- A markoló még nincs benne a mentett pozíciókban és szekvenciákban (következő lépés).
 - A 3D modellen a markoló nem mozog (a háló egy darab).
+
+## Markoló a pozíciókban és szekvenciákban (v0.10.1)
+- Pozíció mentésekor a **markoló állapota is** jelölőnégyzettel a pozíció a markoló aktuális célját (0-100%) is eltárolja. A tárolási formátum: `nev|mappa|a1,...,a6,g` (a `g` nem kötelező, a régi pozíciók változatlanul működnek).
+- A **Go** gomb a kart a pozícióra viszi, és ha van mentett markolóérték, azt is elküldi.
+- **Szekvenciában** a lépés pozíciójának elérésekor a markoló is mozdul (alap sebesség és áramkorlát). A következő lépés megvárja, amíg a markoló célba ér (legfeljebb 6 s), a lépés szünete közben is. Ha a markoló offline vagy nem válaszol, a szekvencia leáll.
+- Pick-and-place minta: `Fölé` (nyitva) → `Le` (nyitva) → `Fog` (ugyanaz a pozíció, markoló 0%, szünet 500 ms) → `Fölé` (zárva) → `Máshová` → `Elenged` (markoló 100%).
+- A 3D modellen a markoló nem animált (a háló egy darab, az ujjak külön mozgatása későbbi feladat).

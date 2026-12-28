@@ -48,5 +48,20 @@ int main() {
   assert(findRecord(seq, "Korbe", rec, len));
   assert(parseSequenceRecord(rec, len, pos, 6, st, 2, err) == -1);   // több lépés, mint a hely
 
+
+  // markoló a pozícióban
+  const char *pg = "Fog|Munka|1,2,3,4,5,6,0\nNyit|Munka|1,2,3,4,5,6,100\nSemmi|Munka|1,2,3,4,5,6\nRossz|Munka|1,2,3,4,5,6,101\nRossz2|Munka|1,2,3,4,5,6,7,8\n";
+  float g = 5;
+  assert(findRecord(pg, "Fog", rec, len) && parsePositionRecord(rec, len, a, 6, &g) && g == 0.0f);
+  assert(findRecord(pg, "Nyit", rec, len) && parsePositionRecord(rec, len, a, 6, &g) && g == 100.0f);
+  assert(findRecord(pg, "Semmi", rec, len) && parsePositionRecord(rec, len, a, 6, &g) && g == -1.0f);
+  assert(findRecord(pg, "Rossz", rec, len) && !parsePositionRecord(rec, len, a, 6, &g));
+  assert(findRecord(pg, "Rossz2", rec, len) && !parsePositionRecord(rec, len, a, 6, &g));
+  assert(findRecord(pg, "Fog", rec, len) && !parsePositionRecord(rec, len, a, 6));  // grip nélkül a 7. szám hiba
+  const char *sq = "Fogas|Semmi:20:0;Fog:20:800;Nyit:20:300\n";
+  assert(findRecord(sq, "Fogas", rec, len));
+  n = parseSequenceRecord(rec, len, pg, 6, st, SEQ_MAX_STEPS, err);
+  assert(n == 3 && st[0].grip == -1.0f && st[1].grip == 0.0f && st[2].grip == 100.0f);
+
   std::puts("OK");
 }

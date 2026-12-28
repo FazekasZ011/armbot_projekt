@@ -1,5 +1,10 @@
 # Változások
 
+## v0.10.1 (hardveren még nem tesztelt)
+- Pozíciók a markoló állapotát is tárolhatják (`nev|mappa|a1..a6,g`, nem kötelező; a régi adatok változatlanok); "markoló állapota is" jelölőnégyzet mentéskor, a Go gomb a markolót is mozgatja
+- Szekvencia: a lépés pozíciójának elérésekor a markoló is mozdul, a következő lépés megvárja (max. 6 s); offline markolónál a szekvencia leáll
+- Gripper firmware: induláskor I2C-scan, az INA219 címének automatikus felismerése (0x40-0x4F), hibánál lassú újrapróbálás (nincs hibaüzenet-áradat)
+
 ## v0.10.0 (hardveren még nem tesztelt)
 - **Gripper csomópont** (`firmware/gripper`, ESP32-C3, CAN ID 10): MG90S servo, INA219 áramfigyelés, végállások a csomóponton mentve, soros tesztkonzol (`open`, `close`, `g`, `setup`)
 - Új CAN protokoll a griphez (`docs/can-protocol.md`), hardverfüggetlen vezérlő (`GripperCtl`) és protokoll-réteg PC-s tesztekkel
