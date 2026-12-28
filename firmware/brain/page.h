@@ -90,7 +90,7 @@ input.w,select.w{width:100%}
 </section>
 <section class="card"><h2>Kar és TCP <span class="mut">(húzd a forgatáshoz, görgő/+− a nagyításhoz)</span></h2>
 <div class="cvw"><canvas id="gl" width="640" height="400" hidden></canvas><canvas id="cv" width="640" height="400"></canvas></div>
-<div class="row"><button id="v_iso">Térbeli</button><button id="v_front">Elöl</button><button id="v_side">Oldal</button><button id="v_top">Felül</button><button id="v_zin">+</button><button id="v_zout">−</button></div>
+<div class="row"><button id="v_iso">Térbeli</button><button id="v_front">Elöl</button><button id="v_side">Oldal</button><button id="v_top">Felül</button><button id="v_ax">Tengelyek</button><button id="v_zin">+</button><button id="v_zout">−</button></div>
 <details id="meshcard"><summary>3D modell (STEP-ből) <span id="meshst" class="mut"></span></summary>
 <div class="row"><input type="file" id="meshf" accept=".gz"><button id="meshup">Feltöltés</button><button id="meshdel">Törlés</button></div>
 <div class="mut">Az armold_mesh.bin.gz fájlt egyszer kell feltölteni, a kar flash-ében marad (frissítés után is). Nélküle az egyszerű rajz látszik.</div></details>
@@ -171,6 +171,7 @@ function handle(m){
   else if(m.t==='learned')onLearned(m);else if(m.t==='net')onNet(m);else if(m.t==='kin'){kin=m;drawArm()}
 }
 /* ---- kinematika: a modellt a firmware küldi (kin üzenet), a TCP-t az állapotüzenet ---- */
+let showAx=true;try{showAx=localStorage.getItem('ax')!=='0'}catch(e){}
 let kin=null,az=0.7,elv=0.35,zoom=1.3,dragCv=null;
 const I3=[[1,0,0],[0,1,0],[0,0,1]];
 const mv=(R,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]);
@@ -191,7 +192,7 @@ function fkPose(q){
 const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function parts(){
   const z2=kin.ax[1].p[2],z3=kin.ax[2].p[2],z4=kin.ax[3].p[2],y5=kin.ax[4].p[1],z6=kin.ax[5].p[2],ty=kin.p0[1];
-  const O='#17b8d1',D='#3b3b40',G='#6a6a72',K='#26262a';
+  const O='#e6ff00',D='#3b3b40',G='#6a6a72',K='#26262a';
   return[
    {k:0,c:D,a:[0,0,0],b:[0,0,12],r:64},{k:0,c:G,a:[0,0,12],b:[0,0,70],r:46},
    {k:1,c:O,a:[0,0,70],b:[0,0,z2],r:40},{k:1,c:D,a:[0,-50,z2],b:[0,50,z2],r:44},
@@ -227,7 +228,7 @@ const FS='precision mediump float;varying vec3 vN;uniform vec3 uC;uniform float 
  'float d=max(dot(n,L1),0.)*.8+max(dot(n,L2),0.)*.35+max(dot(n,L3),0.)*.2;'+
  'vec3 H=normalize(L1+vec3(0.,0.,1.));float s=pow(max(dot(n,H),0.),uSpec)*.6;float rim=pow(1.-n.z,3.)*.3;'+
  'gl_FragColor=vec4(uC*(.25+.2*(.5+.5*n.y)+d)+vec3(s+rim),1.);}';
-const MCOL=[[.10,.10,.11,60],[.0,.72,.82,30],[.26,.26,.28,40]];
+const MCOL=[[.10,.10,.11,60],[.90,1.0,.0,30],[.26,.26,.28,40]];
 function glInit(){
   try{
     const c=$('#gl'),g=c.getContext&&c.getContext('webgl',{antialias:true,alpha:false});
@@ -331,10 +332,11 @@ function drawArm(){
     g.closePath();g.fill();g.stroke()});
   }
   /* TCP: pont és a szerszám tengelyei (X piros, Y zöld, Z kék) */
-  const o=f.pT;[['#ff4d4d',0],['#4dff6a',1],['#4d9bff',2]].forEach(([c,i])=>{
+  if(!f)return;
+  const o=f.pT;if(showAx)[['#ff4d4d',0],['#4dff6a',1],['#4d9bff',2]].forEach(([c,i])=>{
     const e=[o[0]+f.RT[0][i]*45,o[1]+f.RT[1][i]*45,o[2]+f.RT[2][i]*45],A=P(o),B=P(e);
     g.strokeStyle=c;g.lineWidth=3;g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()});
-  const tp=P(o);g.fillStyle='#fff';g.beginPath();g.arc(tp[0],tp[1],5,0,7);g.fill();
+  const tp=P(o);if(showAx){g.fillStyle='#fff';g.beginPath();g.arc(tp[0],tp[1],5,0,7);g.fill()}
 }
 (function(){const box=$('#tcp');['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
   d.innerHTML=`<span class="mut">${n} ${i<3?'(mm)':'(°)'}</span><b id="t${i}">-</b>`;box.appendChild(d)})})();
@@ -355,6 +357,8 @@ $('#cv').onpointermove=e=>{
   dragCv=[e.clientX,e.clientY];drawArm()};
 $('#cv').onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*(e.deltaY<0?1.1:.9)));drawArm()};
 [['iso',.7,.35],['front',0,.04],['side',Math.PI/2,.04],['top',0,1.55]].forEach(([n,a,e])=>{$('#v_'+n).onclick=()=>{az=a;elv=e;drawArm()}});
+$('#v_ax').onclick=()=>{showAx=!showAx;try{localStorage.setItem('ax',showAx?'1':'0')}catch(e){}$('#v_ax').className=showAx?'on':'';drawArm()};
+$('#v_ax').className=showAx?'on':'';
 $('#v_zin').onclick=()=>{zoom=Math.min(3,zoom*1.2);drawArm()};
 $('#v_zout').onclick=()=>{zoom=Math.max(.5,zoom/1.2);drawArm()};
 /* ---- kalibrációs varázsló: a meglévő parancsokra épül (mode, ref, arm, jog, learn, cfg) ---- */

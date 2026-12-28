@@ -1,4 +1,4 @@
-// v0.11.1 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.11.2 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>

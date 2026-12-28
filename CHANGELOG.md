@@ -1,5 +1,9 @@
 # Változások
 
+## v0.11.2
+- A kar kiemelő színe neonsárga (a korábbi cián helyett), a 3D nézetben és az egyszerű rajzon is.
+- A "Tengelyek" gombbal a TCP koordináta-jele (pont és X/Y/Z nyilak) ki-be kapcsolható; a beállítást a böngésző megjegyzi.
+
 ## v0.11.1 – Markoló a 3D nézetben (roadmap v0.10.2)
 - A Micro Gripper MK II STEP-ből készült háló: a két ujj és a fogaskerék a markoló állapotát követi (valós és virtuális).
 - A régi gyártói markoló kikerült a hálóból. Új `armold_mesh.bin.gz` feltöltése kell a 3D modell kártyán.
