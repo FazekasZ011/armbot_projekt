@@ -1,5 +1,10 @@
 # Változások
 
+## v0.11.1 – Markoló a 3D nézetben (roadmap v0.10.2)
+- A Micro Gripper MK II STEP-ből készült háló: a két ujj és a fogaskerék a markoló állapotát követi (valós és virtuális).
+- A régi gyártói markoló kikerült a hálóból. Új `armold_mesh.bin.gz` feltöltése kell a 3D modell kártyán.
+- Nincs hardveres teszt: oldalteszt és headless Chromium képek.
+
 ## v0.11.0 – Web polish (roadmap v0.9)
 - Az egész weboldal és az összes firmware-üzenet (log, hibák) magyar, ékezetesen (a parancsszavak angolok maradtak).
 - Csúszkák: ízületi határok felirata, a határhoz közel (≤3°) sárga, a határon piros érték; ízületnevek (Talp, Váll, ...).

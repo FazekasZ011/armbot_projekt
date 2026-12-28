@@ -266,5 +266,14 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   sent.length=0;wc('Alkalmaz és tovább');
   assert.deepStrictEqual(sent,['cfg 1 26 0 -77 82 130 50','en 1 1']);
   assert(d.querySelector('#wizstep').textContent.includes('J2'));
+
+  // ---- markoló 3D: ujjak és fogaskerék ----
+  const idf={cum:[0,1,2,3,4,5,6].map(()=>[[[1,0,0],[0,1,0],[0,0,1]],[0,0,0]])};
+  const x7=w.eval('gripXf')(idf,7,10),x8=w.eval('gripXf')(idf,8,10),x9=w.eval('gripXf')(idf,9,10),x3=w.eval('gripXf')(idf,3,10);
+  assert.strictEqual(x7[1][0],-10);assert.strictEqual(x8[1][0],10);assert.strictEqual(x3,idf.cum[3]);
+  assert(Math.abs(x9[0][0][2]-Math.sin(-2))<1e-9,'a fogaskerék a Y körül forog');
+  // a forgástengely pontja (0,*,605.75) nem mozdul
+  const c0=[0,0,605.75],cr=w.eval('(R,p,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]+p[i])')(x9[0],x9[1],c0);
+  assert(Math.abs(cr[0])<1e-9&&Math.abs(cr[2]-605.75)<1e-9,'a fogaskerék középpontja áll');
   console.log('PAGE TEST OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

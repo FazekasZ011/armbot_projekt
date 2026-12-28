@@ -261,6 +261,15 @@ function parseMesh(buf){
   }
   meshB=out;
 }
+/* markoló: 7/8 = ujjak (±X a nullhelyzeti keretben), 9 = fogaskerék (Y körül); 0 % zárt .. 100 % nyitott */
+let grVis=null;const GRS=10,GRR=5,GRC=605.75;
+function gripXf(f,k,dd){
+  if(k<7)return f.cum[k];
+  const[Rc,pc]=f.cum[6];let A=I3,b=[0,0,0];
+  if(k===7)b=[-dd,0,0];else if(k===8)b=[dd,0,0];
+  else{const t=-dd/GRR,c=Math.cos(t),s=Math.sin(t);A=[[c,0,s],[0,1,0],[-s,0,c]];const o=mv(A,[0,0,GRC]);b=[-o[0],0,GRC-o[2]]}
+  return[mm(Rc,A),vadd(mv(Rc,b),pc)];
+}
 const cm=R=>[R[0][0],R[1][0],R[2][0],R[0][1],R[1][1],R[2][1],R[0][2],R[1][2],R[2][2]];
 function drawGL(f){
   const{g,u}=glc,c=$('#gl'),W=c.width,H=c.height,sc=H*0.78/700*zoom,ce=Math.cos(elv),se=Math.sin(elv),ca=Math.cos(az),sa=Math.sin(az);
@@ -271,7 +280,8 @@ function drawGL(f){
   g.uniform1f(u.uLine,1);g.uniform3f(u.uC,.22,.24,.27);
   g.bindBuffer(g.ARRAY_BUFFER,glc.gb);g.enableVertexAttribArray(glc.aP);g.vertexAttribPointer(glc.aP,3,g.FLOAT,false,0,0);g.disableVertexAttribArray(glc.aN);
   g.drawArrays(g.LINES,0,glc.gn);g.uniform1f(u.uLine,0);
-  meshB.forEach(b=>{const[R,p]=f.cum[b.k],m=MCOL[b.c]||MCOL[0];
+  const dd=(100-(grVis==null?100:grVis))/100*GRS;
+  meshB.forEach(b=>{const[R,p]=gripXf(f,b.k,dd),m=MCOL[b.c]||MCOL[0];
     g.uniformMatrix3fv(u.uR,false,cm(R));g.uniform3f(u.uT,p[0],p[1],p[2]);g.uniform3f(u.uC,m[0],m[1],m[2]);g.uniform1f(u.uSpec,m[3]);
     g.bindBuffer(g.ARRAY_BUFFER,b.pb);g.enableVertexAttribArray(glc.aP);g.vertexAttribPointer(glc.aP,3,g.FLOAT,false,0,0);
     g.bindBuffer(g.ARRAY_BUFFER,b.nb);g.enableVertexAttribArray(glc.aN);g.vertexAttribPointer(glc.aN,3,g.FLOAT,false,0,0);
@@ -615,6 +625,7 @@ $('#wsave').onclick=()=>{const s=$('#ssid').value.trim();if(!s)return;send(`wifi
 const GF={1:'mozog',2:'tárgy megfogva',4:'TÚLÁRAM',8:'elengedve',16:'nincs áramérzékelő'};
 let grNow=null;
 function onGrip(g){
+  const pv=(g.on||g.sim)?g.p:null;if(pv!==grVis){grVis=pv;if(typeof drawArm==='function'&&kin)drawArm()}
   grNow=(g.on||g.sim)?g.t:null;
   const ch=$('#grchip');ch.textContent='Markoló: '+(g.on?'elérhető':'nem elérhető');ch.className='pill'+(g.on?' ok':' bad');
   const st=$('#grst');
