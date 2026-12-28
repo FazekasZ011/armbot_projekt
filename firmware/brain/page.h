@@ -52,7 +52,10 @@ progress{width:100%}
 .jg button{padding:10px 0}
 .xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .xyz label{display:block;font-size:12px;color:var(--mut)}.xyz input{width:100%}
-canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
+canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none;display:block}
+.cvw{position:relative}.cvw #gl{position:absolute;left:0;top:0;height:100%}.cvw #cv{position:relative;background:transparent}
+[hidden]{display:none!important}
+details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 </style></head><body>
 <header>
 <h1>Armold</h1>
@@ -68,8 +71,11 @@ canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:none}
 <div class="mut" id="modehint"></div>
 </section>
 <section class="card"><h2>Kar és TCP <span class="mut">(húzd a forgatáshoz, görgő/+− a nagyításhoz)</span></h2>
-<canvas id="cv" width="640" height="400"></canvas>
+<div class="cvw"><canvas id="gl" width="640" height="400" hidden></canvas><canvas id="cv" width="640" height="400"></canvas></div>
 <div class="row"><button id="v_iso">ISO</button><button id="v_front">Elöl</button><button id="v_side">Oldal</button><button id="v_top">Felül</button><button id="v_zin">+</button><button id="v_zout">−</button></div>
+<details id="meshcard"><summary>3D modell (STEP-ből) <span id="meshst" class="mut"></span></summary>
+<div class="row"><input type="file" id="meshf" accept=".gz"><button id="meshup">Feltöltés</button><button id="meshdel">Törlés</button></div>
+<div class="mut">Az armold_mesh.bin.gz fájlt egyszer kell feltölteni, a kar flash-ében marad (frissítés után is). Nélküle az egyszerű rajz látszik.</div></details>
 <div class="tcp" id="tcp"></div></section>
 <section class="card"><h2>Derékszögű mozgás <span class="mut">(TCP, egyenes pálya)</span></h2>
 <div class="row"><span class="mut">lépés</span><select id="lstep"><option>1</option><option selected>5</option><option>10</option><option>25</option></select><span class="mut">mm</span>
@@ -179,16 +185,97 @@ function meshPart(pt,out,tf){
   for(let sg=0;sg<S;sg++)for(let i=0;i<N;i++)add([ring(sg/S,i),ring(sg/S,i+1),ring((sg+1)/S,i+1),ring((sg+1)/S,i)]);
   [0,1].forEach(t=>{const v=[];for(let i=0;i<N;i++)v.push(ring(t,i));add(v)});
 }
+/* ---- WebGL: a STEP-ből készült háló (mesh.bin), saját minimál renderelővel ---- */
+let glc=null,meshB=null,glOn=false;
+const VS='attribute vec3 aP;attribute vec3 aN;uniform mat3 uR;uniform mat3 uV;uniform vec3 uT;uniform vec3 uK;uniform float uCe;varying vec3 vN;'+
+ 'void main(){vec3 v=uV*(uR*aP+uT);vN=uV*(uR*aN);gl_Position=vec4(v.x*uK.x,(v.y-300.*uCe)*uK.y,-v.z*0.001,1.);}';
+const FS='precision mediump float;varying vec3 vN;uniform vec3 uC;uniform float uLine;uniform float uSpec;'+
+ 'void main(){if(uLine>.5){gl_FragColor=vec4(uC,1.);return;}vec3 n=normalize(vN);if(n.z<0.)n=-n;'+
+ 'vec3 L1=normalize(vec3(-.45,.6,.65));vec3 L2=normalize(vec3(.7,.15,.35));vec3 L3=normalize(vec3(0.,-.6,.4));'+
+ 'float d=max(dot(n,L1),0.)*.8+max(dot(n,L2),0.)*.35+max(dot(n,L3),0.)*.2;'+
+ 'vec3 H=normalize(L1+vec3(0.,0.,1.));float s=pow(max(dot(n,H),0.),uSpec)*.6;float rim=pow(1.-n.z,3.)*.3;'+
+ 'gl_FragColor=vec4(uC*(.25+.2*(.5+.5*n.y)+d)+vec3(s+rim),1.);}';
+const MCOL=[[.10,.10,.11,60],[.93,.30,.05,30],[.26,.26,.28,40]];
+function glInit(){
+  try{
+    const c=$('#gl'),g=c.getContext&&c.getContext('webgl',{antialias:true,alpha:false});
+    if(!g||!g.getShaderParameter)return false;
+    const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);return g.getShaderParameter(o,g.COMPILE_STATUS)?o:null};
+    const vs=sh(g.VERTEX_SHADER,VS),fs=sh(g.FRAGMENT_SHADER,FS);if(!vs||!fs)return false;
+    const pr=g.createProgram();g.attachShader(pr,vs);g.attachShader(pr,fs);g.linkProgram(pr);
+    if(!g.getProgramParameter(pr,g.LINK_STATUS))return false;
+    g.useProgram(pr);
+    const u={};['uR','uV','uT','uK','uCe','uC','uLine','uSpec'].forEach(n=>u[n]=g.getUniformLocation(pr,n));
+    const grid=[];for(let i=-4;i<=4;i++){const a=i*100;grid.push(a,-400,0,a,400,0,-400,a,0,400,a,0)}
+    const gb=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,gb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(grid),g.STATIC_DRAW);
+    glc={g,u,aP:g.getAttribLocation(pr,'aP'),aN:g.getAttribLocation(pr,'aN'),gb,gn:grid.length/3};
+    g.enable(g.DEPTH_TEST);return true;
+  }catch(e){return false}
+}
+function parseMesh(buf){
+  const dv=new DataView(buf),tag=String.fromCharCode(dv.getUint8(0),dv.getUint8(1),dv.getUint8(2),dv.getUint8(3));
+  if(tag!=='ARM2')throw new Error('hibas formatum');
+  const nb=dv.getUint16(4,true),g=glc.g,out=[];let o=6;
+  for(let i=0;i<nb;i++){
+    const k=dv.getUint8(o),c=dv.getUint8(o+1),cnt=dv.getUint16(o+2,true),nt=dv.getUint32(o+4,true);o+=8;
+    const mn=[0,1,2].map(j=>dv.getFloat32(o+4*j,true)),sz=[0,1,2].map(j=>dv.getFloat32(o+12+4*j,true));o+=24;
+    const q=new Uint16Array(buf.slice(o,o+cnt*6));o+=cnt*6;
+    const nq=new Int8Array(buf,o,cnt*3);o+=cnt*3+((cnt*3)&1);
+    const idx=new Uint16Array(buf.slice(o,o+nt*6));o+=nt*6;
+    const P=new Float32Array(cnt*3),N=new Float32Array(cnt*3);
+    for(let j=0;j<cnt*3;j++){P[j]=mn[j%3]+q[j]/65535*sz[j%3];N[j]=nq[j]/127}
+    const mk=(t,d)=>{const b=g.createBuffer();g.bindBuffer(t,b);g.bufferData(t,d,g.STATIC_DRAW);return b};
+    out.push({k,c,nt,pb:mk(g.ARRAY_BUFFER,P),nb:mk(g.ARRAY_BUFFER,N),ib:mk(g.ELEMENT_ARRAY_BUFFER,idx)});
+  }
+  meshB=out;
+}
+const cm=R=>[R[0][0],R[1][0],R[2][0],R[0][1],R[1][1],R[2][1],R[0][2],R[1][2],R[2][2]];
+function drawGL(f){
+  const{g,u}=glc,c=$('#gl'),W=c.width,H=c.height,sc=H*0.78/700*zoom,ce=Math.cos(elv),se=Math.sin(elv),ca=Math.cos(az),sa=Math.sin(az);
+  g.viewport(0,0,W,H);g.clearColor(.105,.115,.13,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+  g.uniform3f(u.uK,sc*2/W,sc*2/H,0);g.uniform1f(u.uCe,ce);
+  g.uniformMatrix3fv(u.uV,false,[ca,se*sa,-ce*sa,-sa,se*ca,-ce*ca,0,ce,se]);
+  g.uniformMatrix3fv(u.uR,false,[1,0,0,0,1,0,0,0,1]);g.uniform3f(u.uT,0,0,0);
+  g.uniform1f(u.uLine,1);g.uniform3f(u.uC,.22,.24,.27);
+  g.bindBuffer(g.ARRAY_BUFFER,glc.gb);g.enableVertexAttribArray(glc.aP);g.vertexAttribPointer(glc.aP,3,g.FLOAT,false,0,0);g.disableVertexAttribArray(glc.aN);
+  g.drawArrays(g.LINES,0,glc.gn);g.uniform1f(u.uLine,0);
+  meshB.forEach(b=>{const[R,p]=f.cum[b.k],m=MCOL[b.c]||MCOL[0];
+    g.uniformMatrix3fv(u.uR,false,cm(R));g.uniform3f(u.uT,p[0],p[1],p[2]);g.uniform3f(u.uC,m[0],m[1],m[2]);g.uniform1f(u.uSpec,m[3]);
+    g.bindBuffer(g.ARRAY_BUFFER,b.pb);g.enableVertexAttribArray(glc.aP);g.vertexAttribPointer(glc.aP,3,g.FLOAT,false,0,0);
+    g.bindBuffer(g.ARRAY_BUFFER,b.nb);g.enableVertexAttribArray(glc.aN);g.vertexAttribPointer(glc.aN,3,g.FLOAT,false,0,0);
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,b.ib);g.drawElements(g.TRIANGLES,b.nt*3,g.UNSIGNED_SHORT,0)});
+}
+function meshStatus(t){const e=$('#meshst');if(e)e.textContent=t}
+async function loadMesh(force){
+  if(typeof fetch!=='function')return;
+  try{
+    if(!glc&&!glInit()){meshStatus('(WebGL nem érhető el, egyszerű rajz)');return}
+    const r=await fetch('/mesh',force?{cache:'reload'}:{});
+    if(!r.ok){glOn=false;$('#gl').hidden=true;meshStatus('(nincs feltöltve, egyszerű rajz)');$('#meshcard').open=true;drawArm();return}
+    parseMesh(await r.arrayBuffer());glOn=true;$('#gl').hidden=false;meshStatus('(betöltve)');drawArm();
+  }catch(e){glOn=false;$('#gl').hidden=true;meshStatus('(betöltési hiba, egyszerű rajz)')}
+}
+$('#meshup').onclick=async()=>{const f=$('#meshf').files[0];if(!f){alert('Válaszd ki az armold_mesh.bin.gz fájlt.');return}
+  meshStatus('(feltöltés…)');
+  try{const r=await fetch('/mesh',{method:'POST',body:f});if(!r.ok){meshStatus('(hiba: '+(await r.text())+')');return}await loadMesh(true)}catch(e){meshStatus('(feltöltési hiba)')}};
+$('#meshdel').onclick=async()=>{if(!confirm('Törlöd a feltöltött 3D modellt?'))return;
+  try{await fetch('/mesh',{method:'POST',body:''});await loadMesh(true)}catch(e){}};
+function fit(){const w=$('#cv').parentNode.clientWidth;if(!w)return;const d=Math.min(2,window.devicePixelRatio||1),W=Math.round(w*d),H=Math.round(W*.625);
+  ['#cv','#gl'].forEach(s=>{$(s).width=W;$(s).height=H});drawArm()}
+window.addEventListener('resize',fit);
 function drawArm(){
   const cv=$('#cv'),g=cv.getContext&&cv.getContext('2d');if(!g)return;
   const W=cv.width,H=cv.height,sc=H*0.78/700*zoom,cx=W/2,cy=H*0.5,ce=Math.cos(elv),se=Math.sin(elv),ca=Math.cos(az),sa=Math.sin(az);
   const P=v=>{const xr=v[0]*ca-v[1]*sa,yr=v[0]*sa+v[1]*ca;return[cx+xr*sc,cy-((v[2]-300)*ce+yr*se)*sc]};
   const T=v=>-(v[0]*sa+v[1]*ca)*ce+v[2]*se;  /* nagyobb = közelebb a kamerához */
+  const f=kin&&fkPose(ang);
+  if(glOn&&meshB&&f){g.clearRect(0,0,W,H);drawGL(f)}
+  else{
   g.fillStyle='#0b0b0c';g.fillRect(0,0,W,H);g.clearRect&&g.clearRect(0,0,W,H);
   g.strokeStyle='#2a2a2d';g.lineWidth=1;
   for(let i=-4;i<=4;i++){const a=i*100;[[[a,-400,0],[a,400,0]],[[-400,a,0],[400,a,0]]].forEach(l=>{
     const A=P(l[0]),B=P(l[1]);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()})}
-  const f=kin&&fkPose(ang);if(!f)return;
+  if(!f)return;
   const polys=[];
   parts().forEach(pt=>{const[R,p]=f.cum[pt.k];meshPart(pt,polys,v=>vadd(mv(R,v),p))});
   const wv=[-ce*sa,-ce*ca,se],L=vnorm([wv[0]*.8+ca*-.5,wv[1]*.8+sa*.5,wv[2]*.8+.6]);
@@ -200,6 +287,7 @@ function drawArm(){
   polys.forEach(q=>{const[r,gr,b]=hexRgb(q.c),col=`rgb(${Math.round(r*q.sh)},${Math.round(gr*q.sh)},${Math.round(b*q.sh)})`;
     g.fillStyle=col;g.strokeStyle=col;g.beginPath();q.v.forEach((v,i)=>{const s=P(v);if(i)g.lineTo(s[0],s[1]);else g.moveTo(s[0],s[1])});
     g.closePath();g.fill();g.stroke()});
+  }
   /* TCP: pont és a szerszám tengelyei (X piros, Y zöld, Z kék) */
   const o=f.pT;[['#ff4d4d',0],['#4dff6a',1],['#4d9bff',2]].forEach(([c,i])=>{
     const e=[o[0]+f.RT[0][i]*45,o[1]+f.RT[1][i]*45,o[2]+f.RT[2][i]*45],A=P(o),B=P(e);
@@ -421,4 +509,5 @@ $('#fwgo').onclick=()=>{
 setMode(true);
 setInterval(()=>send('ping'),200);
 connect();
+fit();loadMesh(false);
 </script></body></html>)HTML";

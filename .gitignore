@@ -7,3 +7,8 @@ t
 secrets.h
 node_modules/
 package-lock.json
+*.gz
+*.stp
+*.step
+*.stl
+armold_mesh*

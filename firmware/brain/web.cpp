@@ -1,5 +1,6 @@
 #include "web.h"
 #include <ESPmDNS.h>
+#include <LittleFS.h>
 #include <Update.h>
 #include <WiFi.h>
 #include <esp_http_server.h>
@@ -142,6 +143,83 @@ esp_err_t dataPost(httpd_req_t *req) {
   return httpd_resp_sendstr(req, "OK");
 }
 
+
+// 3D modell: gzip-elt háló a LittleFS-en (/mesh.gz). Nincs a firmware-ben és a repóban, a felhasználó tölti fel egyszer.
+constexpr size_t MESH_MAX = 900 * 1024;
+constexpr size_t MESH_CHUNK = 2048;
+
+esp_err_t meshGet(httpd_req_t *req) {
+  File f = LittleFS.open("/mesh.gz", "r");
+  if (!f) return httpd_resp_send_404(req);
+  uint8_t *buf = static_cast<uint8_t *>(malloc(MESH_CHUNK));
+  if (!buf) {
+    f.close();
+    return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "memoria");
+  }
+  httpd_resp_set_type(req, "application/octet-stream");
+  httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+  httpd_resp_set_hdr(req, "Cache-Control", "public, max-age=3600");
+  esp_err_t r = ESP_OK;
+  for (;;) {
+    const size_t n = f.read(buf, MESH_CHUNK);
+    if (n == 0) break;
+    r = httpd_resp_send_chunk(req, reinterpret_cast<const char *>(buf), n);
+    if (r != ESP_OK) break;
+  }
+  free(buf);
+  f.close();
+  if (r != ESP_OK) return r;
+  return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+// POST /mesh: a törzs a gzip fájl; üres törzs = törlés. Előbb ideiglenes fájlba, ellenőrzés után cserélünk.
+esp_err_t meshPost(httpd_req_t *req) {
+  const size_t total = req->content_len;
+  if (total == 0) {
+    LittleFS.remove("/mesh.gz");
+    return httpd_resp_sendstr(req, "torolve");
+  }
+  if (total > MESH_MAX) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "tul nagy (max 900 KB)");
+  uint8_t *buf = static_cast<uint8_t *>(malloc(MESH_CHUNK));
+  if (!buf) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "memoria");
+  File f = LittleFS.open("/mesh.tmp", "w");
+  if (!f) {
+    free(buf);
+    return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "irasi hiba");
+  }
+  size_t got = 0;
+  bool ok = true;
+  const char *why = "feltoltesi hiba";
+  while (got < total && ok) {
+    const int r = httpd_req_recv(req, reinterpret_cast<char *>(buf), (total - got) < MESH_CHUNK ? (total - got) : MESH_CHUNK);
+    if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
+    if (r <= 0) {
+      ok = false;
+      break;
+    }
+    if (got == 0 && (r < 2 || buf[0] != 0x1f || buf[1] != 0x8b)) {
+      ok = false;
+      why = "nem gzip fajl";
+      break;
+    }
+    if (f.write(buf, static_cast<size_t>(r)) != static_cast<size_t>(r)) {
+      ok = false;
+      why = "nincs eleg hely a flashen";
+      break;
+    }
+    got += static_cast<size_t>(r);
+  }
+  free(buf);
+  f.close();
+  if (!ok) {
+    LittleFS.remove("/mesh.tmp");
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, why);
+  }
+  LittleFS.remove("/mesh.gz");
+  if (!LittleFS.rename("/mesh.tmp", "/mesh.gz")) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "atnevezesi hiba");
+  return httpd_resp_sendstr(req, "OK");
+}
+
 void startServer() {
   g_q = xQueueCreate(16, sizeof(Msg));
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
@@ -179,6 +257,18 @@ void startServer() {
   dpost.method = HTTP_POST;
   dpost.handler = dataPost;
   httpd_register_uri_handler(g_srv, &dpost);
+
+  httpd_uri_t mget = {};
+  mget.uri = "/mesh";
+  mget.method = HTTP_GET;
+  mget.handler = meshGet;
+  httpd_register_uri_handler(g_srv, &mget);
+
+  httpd_uri_t mpost = {};
+  mpost.uri = "/mesh";
+  mpost.method = HTTP_POST;
+  mpost.handler = meshPost;
+  httpd_register_uri_handler(g_srv, &mpost);
 
   httpd_uri_t ota = {};
   ota.uri = "/update";

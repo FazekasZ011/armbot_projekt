@@ -1,5 +1,12 @@
 # Változások
 
+## v0.6.3 (hardveren még nem tesztelt)
+- Weboldal: valódi gyártói kinézet. A 3D nézet a STEP-ből készült hálót (kb. 56 ezer háromszög, sima árnyalás, fekete házak, narancs betétek) rajzolja saját, külső könyvtár nélküli WebGL renderelővel; telefonon és böngészőben is működik, hotspot módban is (nincs CDN)
+- A háló gzip-elt fájl (`armold_mesh.bin.gz`, kb. 540 KB) az ESP LittleFS-én van (`/mesh.gz`), a weboldalról tölthető fel egyszer, firmware-frissítés után is megmarad. Nem része a firmware-nek és a repónak (gyártói geometria)
+- Új végpontok: `GET /mesh` (gzip), `POST /mesh` (feltöltés; üres törzs = törlés). Hálóbetöltés közben ~1-2 s-ra lassabb a vezérlő HTTP szál; fizikai mozgás közben ne nyiss új lapot (a watchdog biztonságosan megállítja a kart)
+- Háló nélkül, vagy ha nincs WebGL, a korábbi egyszerű rajz látszik
+- A vászon az eszköz pixelsűrűségéhez igazodik (éles kép mobilon is)
+
 ## v0.6.2 (hardveren még nem tesztelt)
 - Weboldal: tömör, árnyékolt 3D kar (festő-algoritmus, hengerek és dobozok a STEP-ből vett méretekkel, a kin üzenetből építve), TCP-pont és szerszámtengelyek (X piros, Y zöld, Z kék)
 - Nézetváltó gombok (ISO, Elöl, Oldal, Felül), nagyítás (+/−, görgő), húzással forgatás

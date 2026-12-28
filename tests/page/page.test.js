@@ -26,6 +26,7 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   // betöltött adatok megjelennek
   assert(d.querySelector('#plist').textContent.includes('Home'));
   assert(d.querySelector('#slist').textContent.includes('Regi'));
+  assert(d.querySelector('#meshcard')&&d.querySelector('#meshup')&&d.querySelector('#gl').hidden,'3D modell kartya, GL rejtve hálo nélkül');
 
   feed({t:'cfg',axes:axes(i=>({id:i,gear:26,inv:0,min:-90,max:90,rpm:130,acc:50}))});
   assert.strictEqual(d.querySelectorAll('#rows .jr').length,6);

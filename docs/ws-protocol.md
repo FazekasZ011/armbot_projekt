@@ -41,6 +41,7 @@ Egy parancs egy sor. Az ízületek számozása 1-től. A kar csak `arm 1` után 
 ## Biztonság
 - Indításkor ARM = ki. A WebSocketen ARM-olt mozgásnál 700 ms-nál tovább tartó ping-hiány lassú stopot és ARM-kikapcsolást okoz.
 - A határokat és a sebességkorlátot a firmware kényszeríti, a weboldal nem.
+- 3D modell: `GET /mesh` (gzip-elt háló, `Content-Encoding: gzip`), `POST /mesh` (gzip fájl feltöltése, max. 900 KB; üres törzs törli). Lásd `docs/3d-model.md`.
 - Firmware-frissítés (`POST /update`) közben a motorok vészstopot kapnak.
 - Fizikai vészleállító kötelező.
 
