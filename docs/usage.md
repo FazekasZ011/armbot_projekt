@@ -45,3 +45,7 @@ Pozíciók: Átnevez (a szekvenciákban is átíródik), ↑↓ sorrend a mappá
 
 ## Sima mozgás (S-görbe, v0.12)
 Az Ízületi szögek kártyán a "sima mozgás (S-görbe)" jelölőnégyzettel (vagy `smooth 1` paranccsal) a kar lágyabban indul és áll meg. Érvényes: Alaphelyzet, `movej`, mentett pozíciók, szekvencia, `movel`/`jogl`. Az egy ízületes csúszka és a `move`/`jog` nem érintett. Fizikai módban először Virtuálisban próbáld ki, majd kis sebességgel a karon. A gyorsulás és a jerk a `config.h`-ban állítható (`JOINT_ACC`, `JOINT_JERK`, `LIN_JERK`).
+
+## Folyamatos jog és simítás (v0.13)
+- **Jog:** koppintás a −/+ gombon vagy egy billentyűn = lépés a megadott méretben. 0,25 s-nál hosszabb nyomás = folyamatos mozgás, elengedésre lassan megáll. A "Mozgatás" kártyán a sebesség mezőkkel állítható. Ha a böngésző lapja háttérbe kerül vagy a kapcsolat megszakad, a kar megáll.
+- **Simítás:** a szekvencia lépésénél a "° simítás" mező megadja, hány fokra a céltól induljon a következő lépés. 0 = pontos megállás. Csak a "sima mozgás (S-görbe)" bekapcsolásakor és 0 ms szünetnél hat; markolós lépésnél nem. Nagy simításnál a kar levágja a sarkot: a köztes pozíciót nem éri el pontosan.

@@ -192,6 +192,34 @@ bool parseCommand(const char *line, size_t numAxes, Command &out, const char *&e
     out.cmd = Cmd::GRIPCFG;
     return true;
   }
+  if (eq(c, "jogv") || eq(c, "jogvl")) {  // folyamatos mozgatás: 100 ms-onként újra kell küldeni, különben ~0,3 s után lassan megáll
+    const bool cart = eq(c, "jogvl");
+    int ax = -1;
+    if (argc >= 2) {
+      if (cart) {
+        static const char *const AX[6] = {"x", "y", "z", "rx", "ry", "rz"};
+        for (int i = 0; i < 6; i++)
+          if (eq(argv[1], AX[i])) ax = i;
+      } else {
+        float jf;
+        if (toF(argv[1], jf) && jf >= 1 && jf <= static_cast<float>(numAxes) && jf == static_cast<float>(static_cast<int>(jf)))
+          ax = static_cast<int>(jf) - 1;
+      }
+    }
+    float dir;
+    if ((argc != 3 && argc != 4) || ax < 0 || !toF(argv[2], dir) || !(dir == -1.0f || dir == 0.0f || dir == 1.0f)) {
+      err = cart ? "jogvl <x|y|z|rx|ry|rz> <-1|0|1> [mm/s]" : "jogv <ízület> <-1|0|1> [fok/s]";
+      return false;
+    }
+    if (argc == 4 && (!toF(argv[3], out.speed) || out.speed <= 0 || out.speed > 500)) {
+      err = "a sebesség 0-500";
+      return false;
+    }
+    out.joint = static_cast<int8_t>(ax);
+    out.flag = static_cast<int>(dir);
+    out.cmd = cart ? Cmd::JOGVL : Cmd::JOGV;
+    return true;
+  }
   if (eq(c, "smooth")) {
     if (argc != 2 || !toFlag(argv[1], out.flag)) { err = "smooth 0|1"; return false; }
     out.cmd = Cmd::SMOOTH;

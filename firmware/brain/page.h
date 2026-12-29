@@ -60,6 +60,7 @@ progress{width:100%}
 canvas{width:100%;border-radius:10px;background:#0b0b0c;touch-action:pan-y;display:block}
 .cvw{position:relative}.cvw #gl{position:absolute;left:0;top:0;height:100%}.cvw #cv{position:relative;background:transparent}
 [hidden]{display:none!important}
+.nw{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}.nw input{width:62px}
 details summary{cursor:pointer;color:var(--mut);margin-top:8px}
 @media(max-width:560px){
 body{font-size:16px}header{padding:8px 10px;gap:6px}h1{font-size:18px}
@@ -157,6 +158,18 @@ let ws,armed=false,virt=true,cfg=[],cards=[],rows=[],ang=[],learned={},positions
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const clean=s=>String(s).replace(/[|;:,\n\r]/g,' ').trim().slice(0,23);
 const gspeed=()=>Math.min(360,Math.max(1,+$('#gsp').value||20));
+/* nyomva tartott mozgatás: rövid koppintás = lépés (onclick), 0,25 s-nál hosszabb nyomás = folyamatos mozgás (100 ms-onként újraküldve) */
+const HOLD_MS=250,holds=new Set();
+function holdBtn(b,cmd,stop){
+  let tm=null,iv=null;b._held=false;
+  const end=()=>{if(tm){clearTimeout(tm);tm=null}if(iv){clearInterval(iv);iv=null;send(stop())}};
+  holds.add(end);
+  b.addEventListener('pointerdown',()=>{b._held=false;tm=setTimeout(()=>{tm=null;b._held=true;send(cmd());iv=setInterval(()=>send(cmd()),100)},HOLD_MS)});
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,end));
+  return ()=>{const h=b._held;b._held=false;return h};
+}
+window.addEventListener('blur',()=>holds.forEach(f=>f()));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)holds.forEach(f=>f())});
 function send(t){if(ws&&ws.readyState===1)ws.send(t)}
 function log(m){const l=$('#log');l.textContent+=m+'\n';if(l.textContent.length>6000)l.textContent=l.textContent.slice(-4000);l.scrollTop=l.scrollHeight}
 function setConn(ok){const c=$('#conn');c.textContent=ok?'kapcsolódva':'nincs kapcsolat';c.className='pill '+(ok?'ok':'bad')}
@@ -465,8 +478,9 @@ function build(n){
     c.en.onclick=()=>send(`en ${j} ${c.enOn?0:1}`);
     q('.zero').onclick=()=>{if(confirm(`J${j}: a jelenlegi helyzet legyen a 0°?`))send(`zero ${j}`)};
     c.learn.onclick=()=>send(`learn ${j} ${c.learning?0:1}`);
-    q('.jm').onclick=()=>send(`jog ${j} ${-c.step.value} ${gspeed()}`);
-    q('.jp').onclick=()=>send(`jog ${j} ${+c.step.value} ${gspeed()}`);
+    const hm=holdBtn(q('.jm'),()=>`jogv ${j} -1 ${gspeed()}`,()=>`jogv ${j} 0`),hp=holdBtn(q('.jp'),()=>`jogv ${j} 1 ${gspeed()}`,()=>`jogv ${j} 0`);
+    q('.jm').onclick=()=>{if(!hm())send(`jog ${j} ${-c.step.value} ${gspeed()}`)};
+    q('.jp').onclick=()=>{if(!hp())send(`jog ${j} ${+c.step.value} ${gspeed()}`)};
     q('.stp').onclick=()=>send(`stop ${j}`);
     c.apply.onclick=()=>{const L=learned[j];if(!L)return;c.mn.value=(L.min+3).toFixed(1);c.mx.value=(L.max-3).toFixed(1);q('details').open=true};
     q('.save').onclick=()=>send(`cfg ${j} ${+c.g.value} ${c.inv.checked?1:0} ${+c.mn.value} ${+c.mx.value} ${parseInt(c.rp.value)} ${parseInt(c.ac.value)}`);
@@ -507,10 +521,10 @@ function onLearned(m){learned[m.id]=m;if($('#wiz').open)wizRender();const c=card
 function onNet(m){$('#net').textContent=`${m.mode} ${m.ip}`;$('#netinfo').textContent=`Mód: ${m.mode} · SSID: ${m.ssid} · IP: ${m.ip}`}
 /* ---- mentett adatok (pozíciók, szekvenciák) ---- */
 const posText=()=>positions.map(p=>`${p.name}|${p.folder}|${p.a.map(x=>x.toFixed(2)).join(',')}${p.g!=null?','+p.g:''}`).join('\n');
-const seqText=()=>seqs.map(s=>`${s.name}|${s.steps.map(t=>`${t.pos}:${t.dps}:${t.pause}`).join(';')}`).join('\n');
+const seqText=()=>seqs.map(s=>`${s.name}|${s.steps.map(t=>`${t.pos}:${t.dps}:${t.pause}${t.blend>0?':'+t.blend:''}`).join(';')}`).join('\n');
 function parsePos(t){return t.split('\n').filter(l=>l.trim()).map(l=>{const [n,f,a]=l.trim().split('|');const v=(a||'').split(',').map(Number),nj=cfg.length||6;return{name:n,folder:f||'',a:v.slice(0,nj),g:v.length>nj?v[nj]:null}})}
 function parseSeq(t){return t.split('\n').filter(l=>l.trim()).map(l=>{const [n,st]=l.trim().split('|');
-  return{name:n,steps:(st||'').split(';').filter(Boolean).map(x=>{const [p,d,w]=x.split(':');return{pos:p,dps:+d,pause:+w}})}})}
+  return{name:n,steps:(st||'').split(';').filter(Boolean).map(x=>{const [p,d,w,b]=x.split(':');return{pos:p,dps:+d,pause:+w,blend:+b||0}})}})}
 async function loadData(){
   try{positions=parsePos(await(await fetch('/data/positions')).text());seqs=parseSeq(await(await fetch('/data/sequences')).text());renderPos();renderSeq()}
   catch(e){log('Mentett adatok betöltése sikertelen')}
@@ -598,7 +612,8 @@ function renderEd(){
     const u=el('button','↑','sm stu');u.title='Feljebb';u.onclick=()=>{if(k>0){[editing.steps[k-1],editing.steps[k]]=[editing.steps[k],editing.steps[k-1]];renderEd()}};
     const dn=el('button','↓','sm std');dn.title='Lejjebb';dn.onclick=()=>{if(k<editing.steps.length-1){[editing.steps[k+1],editing.steps[k]]=[editing.steps[k],editing.steps[k+1]];renderEd()}};
     const cp=el('button','⧉','sm stc');cp.title='Lépés másolása';cp.onclick=()=>{if(editing.steps.length<16){editing.steps.splice(k+1,0,{...st});renderEd()}};
-    r.append(sel,numIn(st.dps,v=>st.dps=v,1,360),el('span','°/s','mut'),numIn(st.pause,v=>st.pause=v,0,60000),el('span','ms','mut'),u,dn,cp,x);
+    const grp=(...c)=>{const s=el('span',null,'nw');s.append(...c);return s};
+    r.append(sel,grp(numIn(st.dps,v=>st.dps=v,1,360),el('span','°/s','mut')),grp(numIn(st.pause,v=>st.pause=v,0,60000),el('span','ms','mut')),grp((()=>{const b=numIn(st.blend||0,v=>st.blend=v,0,90);b.className='blend';b.title='Simítás (°): a következő lépés ennyi fokra a céltól már elindul. 0 = pontos megállás. Csak sima (S-görbe) módban, 0 szünettel.';return b})(),el('span','° simítás','mut')),u,dn,cp,x);
     box.appendChild(r);
   });
 }
@@ -608,15 +623,15 @@ $('#scancel').onclick=()=>{editing=null;$('#sed').hidden=true};
 $('#sadd').onclick=()=>{
   if(!editing)return;if(!positions.length){alert('Előbb ments el pozíciókat.');return}
   if(editing.steps.length>=16){alert('Legfeljebb 16 lépés.');return}
-  editing.steps.push({pos:positions[0].name,dps:gspeed(),pause:500});renderEd();
+  editing.steps.push({pos:positions[0].name,dps:gspeed(),pause:500,blend:0});renderEd();
 };
 $('#ssave').onclick=()=>{
   if(!editing)return;const n=clean($('#sname').value);
   if(!n){alert('Adj nevet a szekvenciának.');return}
   if(!editing.steps.length){alert('Legalább egy lépés kell.');return}
   for(const t of editing.steps){if(!positions.some(p=>p.name===t.pos)){alert('Ismeretlen pozíció: '+t.pos);return}
-    if(!(t.dps>=1&&t.dps<=360)||!(t.pause>=0&&t.pause<=60000)){alert('Érvénytelen sebesség vagy szünet.');return}}
-  const s={name:n,steps:editing.steps.map(t=>({pos:t.pos,dps:t.dps,pause:Math.round(t.pause)}))};
+    if(!(t.dps>=1&&t.dps<=360)||!(t.pause>=0&&t.pause<=60000)||!(!t.blend||(t.blend>=0&&t.blend<=90))){alert('Érvénytelen sebesség, szünet vagy simítás.');return}}
+  const s={name:n,steps:editing.steps.map(t=>({pos:t.pos,dps:t.dps,pause:Math.round(t.pause),blend:t.blend>0?Math.round(t.blend*10)/10:0}))};
   const i=seqs.findIndex(q=>q.name===n);
   if(editing.idx>=0&&seqs[editing.idx]&&seqs[editing.idx].name!==n){  /* átnevezés: ugyanazon a helyen marad */
     if(i>=0){alert('Már van ilyen nevű szekvencia.');return}
@@ -658,7 +673,7 @@ function jogl(ax,sg){const rot=ax[0]==='r';send(`jogl ${ax} ${sg*(+(rot?$('#lrst
 (function(){
   const jg=$('#jogg');
   [['x','X'],['y','Y'],['z','Z'],['rx','RX'],['ry','RY'],['rz','RZ']].forEach(([a,n])=>[-1,1].forEach(sg=>{
-    const b=el('button',n+(sg<0?'−':'+'));b.id='j_'+a+(sg<0?'m':'p');b.onclick=()=>jogl(a,sg);jg.appendChild(b)}));
+    const b=el('button',n+(sg<0?'−':'+'));b.id='j_'+a+(sg<0?'m':'p');const h=holdBtn(b,()=>`jogvl ${a} ${sg} ${lspeed()}`,()=>`jogvl ${a} 0`);b.onclick=()=>{if(!h())jogl(a,sg)};jg.appendChild(b)}));
   const box=$('#lpos');
   ['X','Y','Z','RX','RY','RZ'].forEach((n,i)=>{const d=document.createElement('div');
     d.innerHTML=`<label>${n} ${i<3?'(mm)':'(°)'}</label><input type="number" step="0.1" id="lp${i}">`;box.appendChild(d)});
@@ -677,8 +692,19 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){send('estop');return}
   const t=e.target;if(t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|number|password|search|email|url|tel)$/.test(t.type))))return;
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('#lkeys').checked)return;
-  const k=JK[(e.key||'').toLowerCase()];if(k){e.preventDefault();jogl(k[0],k[1])}
+  const key=(e.key||'').toLowerCase(),k=JK[key];if(!k)return;e.preventDefault();
+  if(keyHold[key])return;
+  const st=keyHold[key]={iv:null,tm:setTimeout(()=>{st.tm=null;send(`jogvl ${k[0]} ${k[1]} ${lspeed()}`);st.iv=setInterval(()=>send(`jogvl ${k[0]} ${k[1]} ${lspeed()}`),100)},HOLD_MS)};
 });
+const keyHold={};
+function keyEnd(key,tap){
+  const st=keyHold[key];if(!st)return;delete keyHold[key];
+  const k=JK[key];
+  if(st.tm){clearTimeout(st.tm);if(tap)jogl(k[0],k[1])}   /* koppintás: lépés */
+  if(st.iv){clearInterval(st.iv);send(`jogvl ${k[0]} 0`)}   /* elengedés: lassú megállás */
+}
+document.addEventListener('keyup',e=>keyEnd((e.key||'').toLowerCase(),true));
+window.addEventListener('blur',()=>Object.keys(keyHold).forEach(k=>keyEnd(k,false)));
 $('#fwgo').onclick=()=>{
   const f=$('#fw').files[0];if(!f)return;if(!confirm('Firmware feltöltése? A kar leáll és újraindul.'))return;
   const x=new XMLHttpRequest(),p=$('#fwp');p.hidden=false;

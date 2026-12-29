@@ -139,10 +139,11 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   sels[1].value='Fel veszem';sels[1].dispatchEvent(new w.Event('change'));
   const ins=d.querySelectorAll('#ssteps input');
   ins[0].value='25';ins[0].dispatchEvent(new w.Event('change'));
-  ins[3].value='1200';ins[3].dispatchEvent(new w.Event('change'));
+  ins[2].value='12';ins[2].dispatchEvent(new w.Event('change'));
+  ins[4].value='1200';ins[4].dispatchEvent(new w.Event('change'));
   calls.length=0;click('#ssave');await tick();
   const sp=calls.find(c=>c.o&&c.o.method==='POST'&&c.u==='/data/sequences');
-  assert(sp&&sp.o.body.includes('Korbe|Home:25:500;Fel veszem:20:1200'),sp&&sp.o.body);
+  assert(sp&&sp.o.body.includes('Korbe|Home:25:500:12;Fel veszem:20:1200'),sp&&sp.o.body);
   assert(d.querySelector('#sed').hidden);
   const row=[...d.querySelectorAll('#slist .prow')].find(r=>r.textContent.includes('Korbe'));
   const b=row.querySelectorAll('button');
@@ -159,7 +160,8 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   click('#j_rzp');assert.strictEqual(sent.pop(),'jogl rz 5 50');
   d.querySelector('#lstep').value='25';d.querySelector('#lsp').value='80';
   click('#j_ym');assert.strictEqual(sent.pop(),'jogl y -25 80');
-  const key=(k,o={})=>{const e=new w.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...o});d.body.dispatchEvent(e);return e};
+  const kev=(t,k,o={})=>{const e=new w.KeyboardEvent(t,{key:k,bubbles:true,cancelable:true,...o});d.body.dispatchEvent(e);return e};
+  const key=(k,o={})=>{const e=kev('keydown',k,o);if(!o.repeat&&!o.ctrlKey)kev('keyup',k);return e};  /* koppintás: le + fel */
   key('w');assert.strictEqual(sent.pop(),'jogl y 25 80');
   key('A');assert.strictEqual(sent.pop(),'jogl x -25 80');
   key('e');assert.strictEqual(sent.pop(),'jogl z 25 80');
@@ -171,7 +173,7 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   d.querySelector('#lkeys').checked=true;
   const inp=d.querySelector('#lp0');inp.dispatchEvent(new w.KeyboardEvent('keydown',{key:'w',bubbles:true,cancelable:true}));
   assert.strictEqual(sent.length,n0,'beviteli mezoben a billentyu nem jogol');
-  const sel=d.querySelector('#lstep');sel.dispatchEvent(new w.KeyboardEvent('keydown',{key:'d',bubbles:true,cancelable:true}));
+  const sel=d.querySelector('#lstep');sel.dispatchEvent(new w.KeyboardEvent('keydown',{key:'d',bubbles:true,cancelable:true}));sel.dispatchEvent(new w.KeyboardEvent('keyup',{key:'d',bubbles:true,cancelable:true}));
   assert.strictEqual(sent.pop(),'jogl x 25 80','fokuszalt lenyilo mellett is jogol a billentyu');
   sel.focus();sel.dispatchEvent(new w.Event('change',{bubbles:true}));assert.notStrictEqual(d.activeElement,sel,'valasztas utan elengedi a fokuszt');
   key('Escape');assert.strictEqual(sent.pop(),'estop');
@@ -205,6 +207,30 @@ const st=(mode,armed,fn,extra={})=>({t:'st',mode,armed,cl:1,seq:{i:0,n:0},learn:
   ['#v_front','#v_side','#v_top','#v_iso','#v_zin','#v_zout'].forEach(click);
   d.querySelector('#cv').dispatchEvent(new w.WheelEvent('wheel',{deltaY:-100,cancelable:true}));
   assert(draws.moves>before+7*300,'minden nezetvaltas ujrarajzol');
+
+  // ---- folyamatos mozgatás: hosszú nyomás ----
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const np=()=>sent.filter(x=>x!=='ping');
+  sent.length=0;kev('keydown','w');assert.strictEqual(np().length,0,'a koppintás még nem küld semmit');
+  await sleep(330);assert.strictEqual(np()[0],'jogvl y 1 80');
+  await sleep(230);assert(sent.filter(x=>x==='jogvl y 1 80').length>=3,'100 ms-onként újraküldi');
+  kev('keydown','w',{repeat:true});
+  kev('keyup','w');assert.strictEqual(np().pop(),'jogvl y 0');assert(!sent.some(x=>x.startsWith('jogl ')),'hosszú nyomásnál nincs lépés');
+  const nn=np().length;await sleep(250);assert.strictEqual(np().length,nn,'elengedés után nem küld többet');
+  sent.length=0;kev('keydown','d');kev('keyup','d');assert.strictEqual(np().pop(),'jogl x 25 80');  // koppintás = lépés
+  // ablak elvesztése megállítja
+  sent.length=0;kev('keydown','e');await sleep(300);w.dispatchEvent(new w.Event('blur'));assert.strictEqual(np().pop(),'jogvl z 0');
+  // ízületi gomb: nyomva tartva folyamatos, rövid kattintás lépés
+  const jp=d.querySelector('.jp');sent.length=0;
+  jp.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));await sleep(320);
+  assert(sent.includes('jogv 1 1 20'),sent.join('|'));
+  jp.dispatchEvent(new w.MouseEvent('pointerup',{bubbles:true}));assert.strictEqual(np().pop(),'jogv 1 0');
+  const nj=np().length;jp.click();assert.strictEqual(np().length,nj,'a hosszú nyomás utáni click nem lép');
+  jp.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));jp.dispatchEvent(new w.MouseEvent('pointerup',{bubbles:true}));jp.click();
+  assert(np().pop().startsWith('jog 1 '),'koppintás = lépés');
+  const xp=d.querySelector('#j_xp');sent.length=0;
+  xp.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));await sleep(320);
+  assert(sent.some(x=>x.startsWith('jogvl x 1 ')));xp.dispatchEvent(new w.MouseEvent('pointerleave'));assert.strictEqual(np().pop(),'jogvl x 0');
 
   // ---- v0.9: határcímkék, átnevezés, sorrend ----
   const jr0=d.querySelectorAll('#rows .jr')[0];

@@ -7,6 +7,17 @@
 static bool parse(const char *l, Command &c, const char *&err) { return parseCommand(l, 6, c, err); }
 
 int main() {
+  {
+    Command c; const char *e = nullptr;
+    assert(parseCommand("jogv 2 1 15", 6, c, e) && c.cmd == Cmd::JOGV && c.joint == 1 && c.flag == 1 && c.speed == 15.0f);
+    assert(parseCommand("jogv 6 -1", 6, c, e) && c.joint == 5 && c.flag == -1 && c.speed == 0);
+    assert(parseCommand("jogv 1 0", 6, c, e) && c.flag == 0);
+    assert(!parseCommand("jogv 7 1", 6, c, e) && !parseCommand("jogv 0 1", 6, c, e) && !parseCommand("jogv 1 2", 6, c, e) && !parseCommand("jogv 1", 6, c, e));
+    assert(!parseCommand("jogv 1 1 0", 6, c, e) && !parseCommand("jogv 1 1 501", 6, c, e) && !parseCommand("jogv 1.5 1", 6, c, e));
+    assert(parseCommand("jogvl rx -1 30", 6, c, e) && c.cmd == Cmd::JOGVL && c.joint == 3 && c.flag == -1 && c.speed == 30.0f);
+    assert(parseCommand("jogvl z 0", 6, c, e) && c.joint == 2 && c.flag == 0);
+    assert(!parseCommand("jogvl q 1", 6, c, e) && !parseCommand("jogvl x 1 2 3", 6, c, e));
+  }
   { Command c; const char *e = nullptr; assert(parseCommand("smooth 1", 6, c, e) && c.cmd == Cmd::SMOOTH && c.flag == 1); assert(parseCommand("smooth 0", 6, c, e) && c.flag == 0); assert(!parseCommand("smooth", 6, c, e)); assert(!parseCommand("smooth 2", 6, c, e)); }
   Command c;
   const char *err = "";

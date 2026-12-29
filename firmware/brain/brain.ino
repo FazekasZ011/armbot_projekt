@@ -1,4 +1,4 @@
-// v0.12.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
+// v0.13.0 - Robotkar agy: CAN-master + WiFi/WebSocket vezérlés + soros konzol.
 // Virtual mód (alap): a kar nem mozog, a felület szimulált ízületekkel dolgozik.
 // Physical mód: a mozgáshoz ARM kell. Indításkor sosem mozog semmi.
 #include <axis.h>
@@ -8,6 +8,7 @@
 #include <kinematics.h>
 #include <linear_path.h>
 #include <math.h>
+#include <motion.h>
 #include <scurve.h>
 #include <sequence.h>
 #include <stdarg.h>
@@ -70,10 +71,17 @@ static bool linActive = false;
 // Sima (S-görbe) mozgás: a kar ízületi mozgásai a brainből folyamatos célpontokkal mennek, nem az MKS saját trapéz profiljával.
 static bool smoothOn = false;
 static bool jpActive = false;
-static float jpQ0[NUM_AXES], jpQ1[NUM_AXES], jpT = 0;
+static JointPath jpath;  // legfeljebb 2 egymásra rakott S-görbe szakasz (simítás a szekvenciában)
+static float jpPrev[NUM_AXES];
 static bool jpSkip[NUM_AXES];
 static uint32_t jpLast = 0;
-static SCurve jpS;
+// Folyamatos kézi mozgatás (jogv / jogvl): a böngésző 100 ms-onként újraküldi, ~0,3 s kimaradás után lassan megáll.
+constexpr uint32_t JV_TIMEOUT_MS = 300;
+static uint8_t jvMode = 0;  // 0 nincs, 1 ízület, 2 derékszögű
+static int jvAx = 0, jvDir = 0;
+static float jvSpd = 0, jvV = 0, jvQ[NUM_AXES];
+static uint32_t jvRef = 0, jvLast = 0;
+static CartJog jvCart;
 static LinearPath lpath;
 static kin::Frame linGoal;
 static float linT = 0;  // pályaidő (s)
@@ -130,6 +138,7 @@ static void seqAbort(const char *why) {
 static void stopAllPhysical() {
   linActive = false;
   jpActive = false;
+  jvMode = 0;
   for (size_t i = 0; i < NUM_AXES; i++)
     if (S[i].online) axes[i]->stop();
 }
@@ -137,6 +146,7 @@ static void stopAllPhysical() {
 static void stopAllVirtual() {
   linActive = false;
   jpActive = false;
+  jvMode = 0;
   for (size_t i = 0; i < NUM_AXES; i++) vtgt[i] = vdeg[i];
 }
 
@@ -186,7 +196,7 @@ static bool moveJoint(size_t j, float target, float dps) {
 }
 
 // Szinkronizált mozgás: minden ízület egyszerre ér célba. Visszatér az időtartammal (s), vagy -1 hibánál.
-static float moveAll(const float *tgt, float dps) {
+static float moveAll(const float *tgt, float dps, bool chain = false) {
   if (!virt && !armed) {
     say("A mozgás nincs engedélyezve (ARM).");
     return -1;
@@ -208,32 +218,46 @@ static float moveAll(const float *tgt, float dps) {
         return -1;
       }
   }
+  chain = chain && smoothOn && jpActive && jpath.canChain();  // csak futó sima pályához fűzhető hozzá
+  float from[NUM_AXES];
+  for (size_t i = 0; i < NUM_AXES; i++) from[i] = chain ? jpath.end()[i] : curAngle(i);
   float T = 0.05f;
   for (size_t i = 0; i < NUM_AXES; i++) {
     if (skip[i]) continue;
-    const float d = fabsf(tgt[i] - curAngle(i));
+    const float d = fabsf(tgt[i] - from[i]);
     const float v = fminf(dps, maxDps(i));
     if (v > 0) T = fmaxf(T, d / v);
   }
   if (smoothOn) {  // S-görbe: a brain tick-enként küldi a köztes célpontokat
-    float dmax = 0;
+    float to[NUM_AXES], dmax = 0;
     for (size_t i = 0; i < NUM_AXES; i++) {
-      jpSkip[i] = skip[i];
-      jpQ0[i] = curAngle(i);
-      jpQ1[i] = skip[i] ? jpQ0[i] : tgt[i];
-      dmax = fmaxf(dmax, fabsf(jpQ1[i] - jpQ0[i]));
+      to[i] = skip[i] ? from[i] : tgt[i];
+      dmax = fmaxf(dmax, fabsf(to[i] - from[i]));
     }
-    if (dmax < 0.05f) return T;
-    jpS.begin(1.0f, 1.0f / T, JOINT_ACC / dmax, JOINT_JERK / dmax);
-    jpT = 0;
-    jpLast = millis();
+    if (dmax < 0.05f) {
+      if (!chain) jpActive = false;  // nincs mit mozogni: egy korábbi sima pálya sem folytatódik
+      return T;
+    }
+    float dur;
+    if (chain) {
+      jpath.chain(to, T, JOINT_ACC, JOINT_JERK, &dur);
+    } else {
+      for (size_t i = 0; i < NUM_AXES; i++) {
+        jpSkip[i] = skip[i];
+        jpPrev[i] = curAngle(i);
+      }
+      jpLast = millis();
+      dur = jpath.startNew(from, to, T, JOINT_ACC, JOINT_JERK);
+    }
     linActive = false;
+    jvMode = 0;
     jpActive = true;
-    return jpS.duration() + 0.1f;
+    return dur + 0.1f;
   }
+  jpActive = false;
   for (size_t i = 0; i < NUM_AXES; i++) {
     if (skip[i]) continue;
-    const float d = fabsf(tgt[i] - curAngle(i));
+    const float d = fabsf(tgt[i] - from[i]);
     if (d < 0.05f) continue;
     moveJoint(i, tgt[i], d / T);
   }
@@ -257,10 +281,11 @@ static void jointLimits(float *mn, float *mx) {
 
 // Lineáris mozgás leállítása (a motorok is megállnak).
 static void linHalt(const char *why) {
-  if (!linActive && !jpActive) return;
+  if (!linActive && !jpActive && !jvMode) return;
   const bool wasLin = linActive;
   linActive = false;
   jpActive = false;
+  jvMode = 0;
   if (virt) stopAllVirtual();
   else stopAllPhysical();
   say("%s mozgás leállítva: %s", wasLin ? "Lineáris" : "Sima", why);
@@ -413,32 +438,106 @@ static void jpTick(uint32_t now) {
         linHalt("ízület nem elérhető");
         return;
       }
-  const float prevT = jpT;
-  jpT += dt;
-  const bool end = jpT >= jpS.duration();
-  const float f = jpS.pos(jpT), fp = jpS.pos(prevT);
+  float q[NUM_AXES];
+  const bool running = jpath.step(dt, q);
   for (size_t i = 0; i < NUM_AXES; i++) {
     if (jpSkip[i]) continue;
-    const float d = jpQ1[i] - jpQ0[i];
-    if (fabsf(d) < 0.005f) continue;
-    const float q = jpQ0[i] + d * f, step = fabsf(d * (f - fp));
-    if (!moveJoint(i, q, step / dt * 1.2f + 0.5f)) {
+    const float step = fabsf(q[i] - jpPrev[i]);
+    if (step < 0.0005f) continue;
+    if (!moveJoint(i, q[i], step / dt * 1.2f + 0.5f)) {
       linHalt("mozgás hiba");
       return;
     }
+    jpPrev[i] = q[i];
   }
-  if (end) {
+  if (!running) {
     jpActive = false;
-    say("Sima mozgás kész.");
+    if (seqPhase == SeqPhase::IDLE) say("Sima mozgás kész.");
   }
+}
+
+static void jvFail(const char *why) {
+  say("Folyamatos mozgás leállítva: %s", why);
+  if (virt) stopAllVirtual();
+  else stopAllPhysical();
+}
+
+static bool jvJointReady(size_t j) {
+  if (virt) return true;
+  if (!armed) {
+    say("A mozgás nincs engedélyezve (ARM).");
+    return false;
+  }
+  if (!S[j].online) {
+    say("J%u nem elérhető.", static_cast<unsigned>(j + 1));
+    return false;
+  }
+  if (!refd[j]) {
+    say("J%u nincs referenciázva: előbb Referencia felvétel (ref).", static_cast<unsigned>(j + 1));
+    return false;
+  }
+  return true;
+}
+
+static void jvTick(uint32_t now) {
+  if (!jvMode || now - jvLast < LIN_TICK_MS) return;
+  if (!virt && !armed) {
+    linHalt("ARM kikapcsolva");
+    return;
+  }
+  float dt = (now - jvLast) / 1000.0f;
+  jvLast = now;
+  if (dt > 0.2f) dt = 0.2f;
+  if (!virt)
+    for (size_t i = 0; i < NUM_AXES; i++)
+      if ((jvMode == 2 || i == static_cast<size_t>(jvAx)) && !S[i].online) {
+        jvFail("ízület nem elérhető");
+        return;
+      }
+  const bool active = jvDir != 0 && now - jvRef < JV_TIMEOUT_MS;
+  const float k = (jvMode == 2 && jvAx >= 3) ? LIN_DEG_PER_MM : 1.0f;  // forgásnál fok/s a mm/s-ból
+  const float spd = jvMode == 1 ? fminf(jvSpd, maxDps(jvAx)) : fminf(jvSpd, 500.0f) * k;
+  const float acc = jvMode == 1 ? JOINT_ACC : LIN_ACCEL * k;
+  const float des = active ? jvDir * spd : 0.0f;
+  if (jvMode == 1) {
+    const size_t j = static_cast<size_t>(jvAx);
+    const float q = jogAdvance(jvQ[j], jvV, dt, des, acc, cfgs[j].minDeg, cfgs[j].maxDeg);
+    if (fabsf(q - jvQ[j]) >= 0.005f) {
+      if (!moveJoint(j, q, fabsf(q - jvQ[j]) / dt * 1.2f + 0.5f)) {
+        jvFail("mozgás hiba");
+        return;
+      }
+      jvQ[j] = q;
+    }
+  } else {
+    float mn[NUM_AXES], mx[NUM_AXES], qn[NUM_AXES], jd[NUM_AXES];
+    jointLimits(mn, mx);
+    for (size_t i = 0; i < NUM_AXES; i++) jd[i] = fminf(maxDps(i), LIN_MAX_JOINT_DPS);
+    const CartJog::Result r = jvCart.step(dt, jvAx, des, acc, mn, mx, jd, LIN_MAX_JUMP_DEG, qn);
+    if (r != CartJog::OK) {
+      jvFail(r == CartJog::IK_FAIL ? "nem járható pont (IK)" : r == CartJog::SPEED_FAIL ? "az ízületi sebességkorlát miatt" : "szingularitás közelében az ízület túl nagyot ugrana");
+      return;
+    }
+    jvV = jvCart.velocity();
+    for (size_t i = 0; i < NUM_AXES; i++) {
+      const float d = fabsf(qn[i] - jvQ[i]);
+      if (d < 0.005f) continue;
+      if (!moveJoint(i, qn[i], d / dt * 1.2f + 0.5f)) {
+        jvFail("mozgás hiba");
+        return;
+      }
+      jvQ[i] = qn[i];
+    }
+  }
+  if (!active && fabsf(jvV) < 0.01f) jvMode = 0;
 }
 
 static bool doGrip(const Command &c);
 static bool gripBusy();
 
-static bool seqBeginStep() {
+static bool seqBeginStep(bool chain = false) {
   const SeqStep &st = seqSteps[seqIdx];
-  const float T = moveAll(st.a, st.dps);
+  const float T = moveAll(st.a, st.dps, chain);
   if (T < 0) return false;
   seqDeadline = millis() + static_cast<uint32_t>(T * 1500.0f) + 2000;
   seqPhase = SeqPhase::MOVING;
@@ -491,6 +590,19 @@ static void seqTick(uint32_t now) {
     return;
   }
   if (seqPhase == SeqPhase::MOVING) {
+    const SeqStep &cs = seqSteps[seqIdx];
+    // simítás: a következő lépés a céltól `blend` fokra már elindul, megállás nélkül (csak sima módban, szünet és markoló nélkül)
+    if (smoothOn && jpActive && cs.blend > 0 && cs.pauseMs == 0 && cs.grip < 0 && jpath.canChain() &&
+        (seqIdx + 1 < seqN || seqLoop)) {
+      float dev = 0;
+      for (size_t i = 0; i < NUM_AXES; i++)
+        if (virt || S[i].online) dev = fmaxf(dev, fabsf(curAngle(i) - cs.a[i]));
+      if (dev <= cs.blend) {
+        if (++seqIdx >= seqN) seqIdx = 0;
+        if (!seqBeginStep(true)) seqAbort("lépéshiba");
+        return;
+      }
+    }
     if (reached(seqSteps[seqIdx].a) || now > seqDeadline) {
       seqPhase = SeqPhase::PAUSING;
       seqPauseUntil = now + seqSteps[seqIdx].pauseMs;
@@ -769,6 +881,32 @@ static void execute(const Command &c, bool fromWs) {
     case Cmd::GRIP:
       doGrip(c);
       break;
+    case Cmd::JOGV:
+    case Cmd::JOGVL: {
+      const uint8_t mode = c.cmd == Cmd::JOGV ? 1 : 2;
+      if (c.flag == 0) {  // elengedés: lassan megáll
+        if (jvMode == mode && jvAx == c.joint) jvDir = 0;
+        break;
+      }
+      if (jvMode == mode && jvAx == c.joint) {  // frissítés
+        jvDir = c.flag;
+        jvRef = millis();
+        if (c.speed > 0) jvSpd = c.speed;
+        break;
+      }
+      seqAbort("kézi mozgás");
+      linHalt("kézi mozgás");
+      if (mode == 1 ? !jvJointReady(static_cast<size_t>(c.joint)) : !linReady()) break;
+      for (size_t i = 0; i < NUM_AXES; i++) jvQ[i] = curAngle(i);
+      if (mode == 2) jvCart.begin(jvQ);
+      jvMode = mode;
+      jvAx = c.joint;
+      jvDir = c.flag;
+      jvSpd = c.speed > 0 ? c.speed : (mode == 1 ? DEFAULT_DPS : LIN_DEFAULT_MMS);
+      jvV = 0;
+      jvRef = jvLast = millis();
+      break;
+    }
     case Cmd::SMOOTH:
       smoothOn = c.flag != 0;
       say("Sima (S-görbe) mozgás: %s.", smoothOn ? "be" : "ki");
@@ -835,7 +973,7 @@ static void execute(const Command &c, bool fromWs) {
     case Cmd::HELP:
       say("mode virtual|physical | ref | arm 0|1 | estop | stop <j|all> | home [fok/s] | sync | ping");
       say("move j fok [fok/s] | jog j fok [fok/s] | movej a1..aN [fok/s] | seq run|loop <név> | seq stop");
-      say("smooth 0|1 (sima S-görbe mozgás)");
+      say("smooth 0|1 (sima S-görbe mozgás) | jogv <ízület> <-1|0|1> [fok/s] | jogvl <x|y|z|rx|ry|rz> <-1|0|1> [mm/s] (folyamatos, 100 ms-onként újraküldendő)");
       say("movel x y z rx ry rz [mm/s] | jogl x|y|z|rx|ry|rz mm|fok [mm/s]");
       say("grip <0-100|open|close> [%/s] [mA] | grip stop | grip release | gripcfg <µs nyitott> <µs zárt>");
       say("en <j|all> 0|1 | zero j | learn j 0|1 | cfg? | cfg j áttétel inv min max rpm acc | wifi ssid|jelszó | wifi? | reboot");
@@ -962,6 +1100,7 @@ void loop() {
   seqTick(now);
   linTick(now);
   jpTick(now);
+  jvTick(now);
 
   if (!webOtaActive() && now - lastPoll >= STATUS_PERIOD_MS) {
     lastPoll = now;

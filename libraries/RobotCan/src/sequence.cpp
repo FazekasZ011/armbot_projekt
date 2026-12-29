@@ -75,6 +75,8 @@ int parseSequenceRecord(const char *rec, size_t len, const char *positionsText, 
       const char *c2 = c1 < stepEnd ? c1 + 1 : c1;
       while (c2 < stepEnd && *c2 != ':') c2++;
       if (c1 >= stepEnd || c2 >= stepEnd) { err = "hibás lépés"; return -1; }
+      const char *c3 = c2 + 1;
+      while (c3 < stepEnd && *c3 != ':') c3++;
       char pname[40], num[16];
       const size_t pl = static_cast<size_t>(c1 - p);
       if (pl == 0 || pl >= sizeof pname) { err = "hibás pozíciónév"; return -1; }
@@ -95,13 +97,22 @@ int parseSequenceRecord(const char *rec, size_t len, const char *positionsText, 
       const double dps = strtod(num, &e);
       if (*e || dps < 1 || dps > 360) { err = "a sebesség 1-360 °/s"; return -1; }
       st.dps = static_cast<float>(dps);
-      nl = static_cast<size_t>(stepEnd - (c2 + 1));
+      nl = static_cast<size_t>(c3 - (c2 + 1));
       if (nl == 0 || nl >= sizeof num) { err = "hibás szünet"; return -1; }
       memcpy(num, c2 + 1, nl);
       num[nl] = 0;
       const long pause = strtol(num, &e, 10);
       if (*e || pause < 0 || pause > 60000) { err = "a szünet 0-60000 ms"; return -1; }
       st.pauseMs = static_cast<uint32_t>(pause);
+      if (c3 < stepEnd) {
+        nl = static_cast<size_t>(stepEnd - (c3 + 1));
+        if (nl == 0 || nl >= sizeof num) { err = "hibás simítás"; return -1; }
+        memcpy(num, c3 + 1, nl);
+        num[nl] = 0;
+        const double b = strtod(num, &e);
+        if (*e || !(b >= 0 && b <= 90)) { err = "a simítás 0-90°"; return -1; }
+        st.blend = static_cast<float>(b);
+      }
       out[n++] = st;
     }
     p = stepEnd < end ? stepEnd + 1 : end;

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include "sequence.h"
 
 int main() {
@@ -25,6 +26,16 @@ int main() {
   assert(findRecord(pos, "Le", rec, len) && parsePositionRecord(rec, len, a, 6) && a[5] == 6.0f);
   assert(!parsePositionRecord(rec, len, a, 5));  // felesleges szám
 
+  {  // simítás (4. mező)
+    const char *sq = "S|Home:20:0:15;Fel veszem:30:100;Le:10:0:2.5\nB1|Home:20:0:-1\nB2|Home:20:0:91\nB3|Home:20:0:\nB4|Home:20:0:x\n";
+    SeqStep st[4];
+    const char *er = "";
+    const char *r;
+    size_t l;
+    assert(findRecord(sq, "S", r, l) && parseSequenceRecord(r, l, pos, 6, st, 4, er) == 3);
+    assert(st[0].blend == 15.0f && st[1].blend == 0.0f && fabsf(st[2].blend - 2.5f) < 1e-6f && st[0].pauseMs == 0 && st[1].pauseMs == 100);
+    for (const char *nm : {"B1", "B2", "B3", "B4"}) assert(findRecord(sq, nm, r, l) && parseSequenceRecord(r, l, pos, 6, st, 4, er) == -1);
+  }
   const char *seq =
       "Korbe|Home:20:500;Fel veszem:30:0;Le:15.5:1200\n"
       "Rossz|Home:20:500;Nincs:30:0\n"

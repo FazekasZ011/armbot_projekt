@@ -4,7 +4,7 @@
 
 // Tárolási formátum (a böngésző írja, az ESP olvassa; a nevekben nem lehet | ; : , és sortörés):
 //   positions: "nev|mappa|a1,a2,...,aN[,g]" soronként; g (nem kötelező) a markoló nyitása 0..100 %
-//   sequences: "nev|pozicio:fok/s:szunet_ms;pozicio:fok/s:szunet_ms;..." soronként
+//   sequences: "nev|pozicio:fok/s:szunet_ms[:simitas_fok];..." soronként (a simítás nem kötelező, 0..90 °)
 constexpr size_t SEQ_MAX_JOINTS = 8;
 constexpr size_t SEQ_MAX_STEPS = 16;
 
@@ -12,6 +12,7 @@ struct SeqStep {
   float a[SEQ_MAX_JOINTS];
   float dps;
   uint32_t pauseMs;
+  float blend;  // simítás (fok): ha > 0, 0 szünettel és markoló nélkül a következő lépés ennyi fokra a céltól már elindul; 0 = pontos megállás
   float grip;  // markoló nyitása % a lépés pozíciójának elérésekor; -1 = nem változik
 };
 

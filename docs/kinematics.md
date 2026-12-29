@@ -17,7 +17,7 @@ teszthez (`tests/test_kinematics.cpp`). A weboldal JavaScript-je a firmware `kin
 | J6 magasság | 605 | 581,5 |
 A STEP szerint J2 és J3, valamint J3 és J4 között 165 mm van, J4 és J6 között 145 mm. Igazolt: J2-J4 = 330 mm. A J4-J6 és az
 egyéb méretek a STEP-ből valók, a fizikai mérésük még nyitott. A TCP (95,9 mm a J5 tengelytől a J6 tengely mentén) a Sweep
-Sync értéke, a markoló mérése után finomítandó.
+Sync értéke. A 3D modellben a Micro Gripper MK II úgy ül a J6 peremén, hogy az ujjak tapadófelületének közepe erre a pontra esik (1 mm-en belül), így a TCP nem változott. A valódi markolóval egy mérés még finomíthatja.
 
 ## Koordinátarendszer
 Origó a talp alján, a J1 tengelyén. Z felfelé. Szögek fokban, hosszak mm-ben.
