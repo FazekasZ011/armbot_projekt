@@ -1,4 +1,4 @@
-// v0.10.0 - Gripper csomópont (CAN ID 10): MG90S servo + INA219 áramfigyelés, ESP32-C3 SuperMini.
+// v0.10.2 - Gripper csomópont (CAN ID 10): MG90S servo + INA219 áramfigyelés, ESP32-C3 SuperMini.
 // Protokoll: docs/can-protocol.md. Indításkor a servo nincs hajtva; az első mozgásparancs kapcsolja be.
 // Soros teszt (115200): open, close, g <0-100> [sebesseg] [mA-hatar], stop, rel, setup <usNyitott> <usZart>.
 #include <Preferences.h>
@@ -152,10 +152,17 @@ void loop() {
     writeServo(ctl.servoUs());
   }
 
-  if (now - lastPrint >= 500 && (ctl.status().moving() || ctl.status().object() || ctl.status().fault())) {
-    lastPrint = now;
+  {  // naplózás: mozgás közben 100 ms-onként (pozíció, áram), egyébként csak változáskor; a tartós jelzők (tárgy/hiba) nem ismétlődnek
+    static uint8_t lastFlags = 0xFF;
     const grip::Status s = ctl.status();
-    Serial.printf("pos %u%% cel %u%% %u mA flags %u\n", s.pos, s.target, s.mA, s.flags);
+    const bool changed = s.flags != lastFlags;
+    if ((s.moving() && now - lastPrint >= 100) || changed) {
+      lastPrint = now;
+      lastFlags = s.flags;
+      Serial.printf("pos %u%% cel %u%% %u mA flags %u%s%s%s%s\n", s.pos, s.target, s.mA, s.flags, s.moving() ? " MOZOG" : "",
+                    s.object() ? " TARGY(aramkorlat)" : "", s.fault() ? " HIBA(tularam, servo elengedve)" : "", s.released() ? " ELENGEDVE" : "");
+    }
   }
+
   delay(1);
 }

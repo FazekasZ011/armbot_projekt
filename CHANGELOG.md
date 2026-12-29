@@ -1,5 +1,8 @@
 # Változások
 
+## v0.10.2 (gripper csomópont)
+- A soros napló nem ismétli a tartós jelzőket (tárgy/hiba/elengedve): mozgás közben 100 ms-onként ír pozíciót és áramot, egyébként csak változáskor, olvasható szöveggel.
+
 ## v0.13.0 – Folyamatos jog és simítás (roadmap v0.8, 2-3. rész)
 - **Folyamatos jog:** az ízületi −/+ gombok és a derékszögű XYZ/RXYZ gombok rövid koppintásra lépnek, 0,25 s-nál hosszabb nyomásra folyamatosan mozognak (`jogv <ízület> <-1|0|1> [°/s]`, `jogvl <tengely> <-1|0|1> [mm/s]`). A böngésző 100 ms-onként újraküldi; ha 0,3 s-ig nem jön újra (vagy a kapcsolat megszakad), a kar lassan megáll. A billentyűk (W/A/S/D/Q/E/R/F) ugyanígy: koppintás = lépés, nyomva tartás = folyamatos. Az ízületi mozgás a határ előtt fékez, a derékszögű az IK-n át megy (lassul, ha egy ízület túl gyors lenne; megáll, ha a pont nem járható).
 - **Simítás a szekvenciában:** a lépéseknél új "° simítás" mező (tárolva: `pozíció:fok/s:szünet:simítás`). Ha > 0, a szünet 0 és nincs markoló, a következő lépés a céltól ennyi fokra már elindul, megállás nélkül. Csak bekapcsolt sima (S-görbe) módban; a két szakasz elmozdulása összeadódik, a végpont pontos.
